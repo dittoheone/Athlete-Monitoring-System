@@ -61,6 +61,9 @@ async function initializeDatabase() {
         role TEXT NOT NULL CHECK(role IN ('medis', 'pelatih', 'admin')),
         requires_password_change BOOLEAN DEFAULT FALSE,
         theme TEXT DEFAULT 'light',
+        last_active TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        is_active BOOLEAN DEFAULT TRUE,
+        photo_url TEXT DEFAULT '',
         deleted_at TIMESTAMP DEFAULT NULL,
         deleted_by INTEGER DEFAULT NULL
       );
@@ -83,6 +86,7 @@ async function initializeDatabase() {
         status TEXT NOT NULL DEFAULT 'Fit' CHECK(status IN ('Prima', 'Fit', 'Underperform', 'Cedera', 'Rehabilitasi')),
         last_assessment_date DATE,
         date_of_birth DATE,
+        photo_url TEXT DEFAULT '',
         deleted_at TIMESTAMP DEFAULT NULL,
         deleted_by INTEGER DEFAULT NULL,
         UNIQUE (name, team_id)

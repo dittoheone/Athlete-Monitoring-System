@@ -10,6 +10,9 @@ const logger = require("./utils/logger");
 
 const app = express();
 
+// Trust reverse proxy (Cloudflare Tunnel, CasaOS Nginx, Docker gateway)
+app.set("trust proxy", 1);
+
 // Security middleware (CSP disabled to allow React SPA bundling & Vite dynamic styles)
 app.use(
   helmet({

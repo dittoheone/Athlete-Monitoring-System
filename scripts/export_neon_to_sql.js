@@ -52,13 +52,32 @@ async function exportDatabase() {
   sql += `-- Generated on ${new Date().toISOString()}\n`;
   sql += `-- Passwords for all accounts set to default: password123\n`;
   sql += `-- =====================================================================\n\n`;
-  sql += `BEGIN;\n\n`;
 
-  // Disable triggers / truncate
-  sql += `-- 1. Clean existing sample data\n`;
-  const truncateTables = TABLES_IN_ORDER.slice().reverse().map(t => `"${t}"`).join(', ');
-  sql += `TRUNCATE TABLE ${truncateTables} RESTART IDENTITY CASCADE;\n\n`;
+  // 1. Ensure all schema columns exist
+  sql += `-- 1. Ensure all schema columns exist before importing\n`;
+  sql += `ALTER TABLE IF EXISTS users ADD COLUMN IF NOT EXISTS last_active TIMESTAMP DEFAULT CURRENT_TIMESTAMP;\n`;
+  sql += `ALTER TABLE IF EXISTS users ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT TRUE;\n`;
+  sql += `ALTER TABLE IF EXISTS users ADD COLUMN IF NOT EXISTS photo_url TEXT DEFAULT '';\n`;
+  sql += `ALTER TABLE IF EXISTS athletes ADD COLUMN IF NOT EXISTS photo_url TEXT DEFAULT '';\n`;
+  sql += `ALTER TABLE IF EXISTS match_statistics ADD COLUMN IF NOT EXISTS shots_on_target INTEGER DEFAULT 0;\n`;
+  sql += `ALTER TABLE IF EXISTS match_statistics ADD COLUMN IF NOT EXISTS key_passes INTEGER DEFAULT 0;\n`;
+  sql += `ALTER TABLE IF EXISTS match_statistics ADD COLUMN IF NOT EXISTS tackles INTEGER DEFAULT 0;\n`;
+  sql += `ALTER TABLE IF EXISTS match_statistics ADD COLUMN IF NOT EXISTS interceptions INTEGER DEFAULT 0;\n`;
+  sql += `ALTER TABLE IF EXISTS match_statistics ADD COLUMN IF NOT EXISTS clearances INTEGER DEFAULT 0;\n`;
+  sql += `ALTER TABLE IF EXISTS team_schedules ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP;\n`;
+  sql += `ALTER TABLE IF EXISTS team_schedules ADD COLUMN IF NOT EXISTS deleted_by INTEGER;\n`;
+  sql += `ALTER TABLE IF EXISTS workload_records ADD COLUMN IF NOT EXISTS created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;\n`;
+  sql += `ALTER TABLE IF EXISTS workload_records ADD COLUMN IF NOT EXISTS completed BOOLEAN DEFAULT FALSE;\n\n`;
 
+  // 2. Clean existing sample data
+  sql += `-- 2. Clean existing sample data\n`;
+  for (const t of TABLES_IN_ORDER.slice().reverse()) {
+    sql += `TRUNCATE TABLE IF EXISTS "${t}" RESTART IDENTITY CASCADE;\n`;
+  }
+  sql += `\n`;
+
+  // 3. Insert data table by table
+  sql += `-- 3. Insert real production/development dataset\n`;
   for (const tableName of TABLES_IN_ORDER) {
     try {
       const res = await pool.query(`SELECT * FROM "${tableName}"`);
@@ -67,11 +86,11 @@ async function exportDatabase() {
       if (res.rows.length === 0) continue;
 
       sql += `-- Table: ${tableName} (${res.rows.length} rows)\n`;
+      sql += `BEGIN;\n`;
       const cols = Object.keys(res.rows[0]);
       const colList = cols.map(c => `"${c}"`).join(', ');
 
       for (const row of res.rows) {
-        // If users table and password column, override with default hashed password
         if (tableName === 'users' && row.password) {
           row.password = defaultPasswordHash;
         }
@@ -80,24 +99,22 @@ async function exportDatabase() {
         sql += `INSERT INTO "${tableName}" (${colList}) VALUES (${values}) ON CONFLICT DO NOTHING;\n`;
       }
 
-      sql += `\n`;
+      sql += `COMMIT;\n\n`;
     } catch (err) {
       console.warn(`Could not export table ${tableName}: ${err.message}`);
     }
   }
 
-  // Update sequences
-  sql += `-- Reset serial sequences\n`;
+  // 4. Update sequences
+  sql += `-- 4. Reset serial sequences\n`;
   for (const tableName of TABLES_IN_ORDER) {
     if (tableName === 'user_teams' || tableName === 'criteria_weights') continue;
     sql += `SELECT setval(pg_get_serial_sequence('"${tableName}"', 'id'), COALESCE((SELECT MAX(id) FROM "${tableName}"), 1), true);\n`;
   }
 
-  sql += `\nCOMMIT;\n`;
-
   const outputPath = path.join(__dirname, '../database_seed.sql');
   fs.writeFileSync(outputPath, sql, 'utf8');
-  console.log(`\n✓ Successfully exported database to ${outputPath} (${(fs.statSync(outputPath).size / 1024).toFixed(1)} KB)`);
+  console.log(`\n✓ Successfully regenerated database to ${outputPath} (${(fs.statSync(outputPath).size / 1024).toFixed(1)} KB)`);
 
   await pool.end();
 }

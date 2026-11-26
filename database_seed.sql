@@ -1,33 +1,75 @@
 -- =====================================================================
 -- Athlete Monitoring System - Full Database Migration Dump
--- Generated on 2026-11-26T21:02:24.523Z
+-- Generated on 2026-11-26T21:12:03.039Z
 -- Passwords for all accounts set to default: password123
 -- =====================================================================
 
-BEGIN;
+-- 1. Ensure all schema columns exist before importing
+ALTER TABLE IF EXISTS users ADD COLUMN IF NOT EXISTS last_active TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE IF EXISTS users ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT TRUE;
+ALTER TABLE IF EXISTS users ADD COLUMN IF NOT EXISTS photo_url TEXT DEFAULT '';
+ALTER TABLE IF EXISTS athletes ADD COLUMN IF NOT EXISTS photo_url TEXT DEFAULT '';
+ALTER TABLE IF EXISTS match_statistics ADD COLUMN IF NOT EXISTS shots_on_target INTEGER DEFAULT 0;
+ALTER TABLE IF EXISTS match_statistics ADD COLUMN IF NOT EXISTS key_passes INTEGER DEFAULT 0;
+ALTER TABLE IF EXISTS match_statistics ADD COLUMN IF NOT EXISTS tackles INTEGER DEFAULT 0;
+ALTER TABLE IF EXISTS match_statistics ADD COLUMN IF NOT EXISTS interceptions INTEGER DEFAULT 0;
+ALTER TABLE IF EXISTS match_statistics ADD COLUMN IF NOT EXISTS clearances INTEGER DEFAULT 0;
+ALTER TABLE IF EXISTS team_schedules ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP;
+ALTER TABLE IF EXISTS team_schedules ADD COLUMN IF NOT EXISTS deleted_by INTEGER;
+ALTER TABLE IF EXISTS workload_records ADD COLUMN IF NOT EXISTS created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE IF EXISTS workload_records ADD COLUMN IF NOT EXISTS completed BOOLEAN DEFAULT FALSE;
 
--- 1. Clean existing sample data
-TRUNCATE TABLE "activity_logs", "notifications", "recommendation_rules", "support_tickets", "workload_records", "team_schedules", "match_statistics", "matches", "rtp_milestones", "rtp_protocols", "injury_records", "assessment_metrics", "assessments", "training_programs", "exercise_library", "criteria_weights", "team_standards", "team_settings", "athletes", "user_teams", "users", "teams" RESTART IDENTITY CASCADE;
+-- 2. Clean existing sample data
+TRUNCATE TABLE IF EXISTS "activity_logs" RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS "notifications" RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS "recommendation_rules" RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS "support_tickets" RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS "workload_records" RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS "team_schedules" RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS "match_statistics" RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS "matches" RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS "rtp_milestones" RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS "rtp_protocols" RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS "injury_records" RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS "assessment_metrics" RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS "assessments" RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS "training_programs" RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS "exercise_library" RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS "criteria_weights" RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS "team_standards" RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS "team_settings" RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS "athletes" RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS "user_teams" RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS "users" RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS "teams" RESTART IDENTITY CASCADE;
 
+-- 3. Insert real production/development dataset
 -- Table: teams (3 rows)
+BEGIN;
 INSERT INTO "teams" ("id", "name", "deleted_at", "deleted_by") VALUES (1, 'Tim Utama', NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "teams" ("id", "name", "deleted_at", "deleted_by") VALUES (2, 'Tim Elite Nusantara', NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "teams" ("id", "name", "deleted_at", "deleted_by") VALUES (4, 'Tim Kedua', NULL, NULL) ON CONFLICT DO NOTHING;
+COMMIT;
 
 -- Table: users (4 rows)
-INSERT INTO "users" ("id", "name", "email", "password", "role", "last_active", "is_active", "deleted_at", "deleted_by", "requires_password_change", "photo_url", "theme") VALUES (3, 'Admin SUPER', 'admin@test.com', '$2b$12$HvP0JJfC3NtgqQn/qbEWquCwIfVS6YqU7d/IOa.qyb1BnAZachkw6', 'admin', '2026-11-14T22:35:59.415Z', TRUE, NULL, NULL, FALSE, '', 'light') ON CONFLICT DO NOTHING;
-INSERT INTO "users" ("id", "name", "email", "password", "role", "last_active", "is_active", "deleted_at", "deleted_by", "requires_password_change", "photo_url", "theme") VALUES (10, 'Muhammad Ghifary Andriandito', '2210512045@mahasiswa.upnvj.ac.id', '$2b$12$HvP0JJfC3NtgqQn/qbEWquCwIfVS6YqU7d/IOa.qyb1BnAZachkw6', 'medis', '2026-10-09T00:53:16.965Z', TRUE, NULL, NULL, FALSE, NULL, 'light') ON CONFLICT DO NOTHING;
-INSERT INTO "users" ("id", "name", "email", "password", "role", "last_active", "is_active", "deleted_at", "deleted_by", "requires_password_change", "photo_url", "theme") VALUES (2, 'Coach Andi', 'pelatih@test.com', '$2b$12$HvP0JJfC3NtgqQn/qbEWquCwIfVS6YqU7d/IOa.qyb1BnAZachkw6', 'pelatih', '2026-11-24T20:41:25.098Z', TRUE, NULL, NULL, FALSE, '', 'dark') ON CONFLICT DO NOTHING;
-INSERT INTO "users" ("id", "name", "email", "password", "role", "last_active", "is_active", "deleted_at", "deleted_by", "requires_password_change", "photo_url", "theme") VALUES (1, 'Dr. Budi', 'medis@test.com', '$2b$12$HvP0JJfC3NtgqQn/qbEWquCwIfVS6YqU7d/IOa.qyb1BnAZachkw6', 'medis', '2026-11-24T21:32:30.856Z', TRUE, NULL, NULL, FALSE, '', 'light') ON CONFLICT DO NOTHING;
+BEGIN;
+INSERT INTO "users" ("id", "name", "email", "password", "role", "last_active", "is_active", "deleted_at", "deleted_by", "requires_password_change", "photo_url", "theme") VALUES (3, 'Admin SUPER', 'admin@test.com', '$2b$12$jpZCqsXDuC7A.w6bzz7JsujauwkcnXzVHRmprXBdQfRrB0QuMhiw6', 'admin', '2026-11-14T22:35:59.415Z', TRUE, NULL, NULL, FALSE, '', 'light') ON CONFLICT DO NOTHING;
+INSERT INTO "users" ("id", "name", "email", "password", "role", "last_active", "is_active", "deleted_at", "deleted_by", "requires_password_change", "photo_url", "theme") VALUES (10, 'Muhammad Ghifary Andriandito', '2210512045@mahasiswa.upnvj.ac.id', '$2b$12$jpZCqsXDuC7A.w6bzz7JsujauwkcnXzVHRmprXBdQfRrB0QuMhiw6', 'medis', '2026-10-09T00:53:16.965Z', TRUE, NULL, NULL, FALSE, NULL, 'light') ON CONFLICT DO NOTHING;
+INSERT INTO "users" ("id", "name", "email", "password", "role", "last_active", "is_active", "deleted_at", "deleted_by", "requires_password_change", "photo_url", "theme") VALUES (2, 'Coach Andi', 'pelatih@test.com', '$2b$12$jpZCqsXDuC7A.w6bzz7JsujauwkcnXzVHRmprXBdQfRrB0QuMhiw6', 'pelatih', '2026-11-24T20:41:25.098Z', TRUE, NULL, NULL, FALSE, '', 'dark') ON CONFLICT DO NOTHING;
+INSERT INTO "users" ("id", "name", "email", "password", "role", "last_active", "is_active", "deleted_at", "deleted_by", "requires_password_change", "photo_url", "theme") VALUES (1, 'Dr. Budi', 'medis@test.com', '$2b$12$jpZCqsXDuC7A.w6bzz7JsujauwkcnXzVHRmprXBdQfRrB0QuMhiw6', 'medis', '2026-11-24T21:32:30.856Z', TRUE, NULL, NULL, FALSE, '', 'light') ON CONFLICT DO NOTHING;
+COMMIT;
 
 -- Table: user_teams (5 rows)
+BEGIN;
 INSERT INTO "user_teams" ("user_id", "team_id") VALUES (1, 2) ON CONFLICT DO NOTHING;
 INSERT INTO "user_teams" ("user_id", "team_id") VALUES (1, 1) ON CONFLICT DO NOTHING;
 INSERT INTO "user_teams" ("user_id", "team_id") VALUES (10, 1) ON CONFLICT DO NOTHING;
 INSERT INTO "user_teams" ("user_id", "team_id") VALUES (2, 2) ON CONFLICT DO NOTHING;
 INSERT INTO "user_teams" ("user_id", "team_id") VALUES (2, 1) ON CONFLICT DO NOTHING;
+COMMIT;
 
 -- Table: athletes (34 rows)
+BEGIN;
 INSERT INTO "athletes" ("id", "team_id", "name", "position", "status", "last_assessment_date", "date_of_birth", "deleted_at", "deleted_by", "photo_url") VALUES (39, 1, 'Syahrian Abimanyu', 'Midfielder', 'Underperform', '2026-06-11T17:00:00.000Z', '1999-04-24T17:00:00.000Z', NULL, NULL, 'https://ui-avatars.com/api/?name=Syahrian%20Abimanyu&background=B45309&color=fff&size=128&bold=true') ON CONFLICT DO NOTHING;
 INSERT INTO "athletes" ("id", "team_id", "name", "position", "status", "last_assessment_date", "date_of_birth", "deleted_at", "deleted_by", "photo_url") VALUES (40, 1, 'Ricky Kambuaya', 'Midfielder', 'Fit', '2026-06-11T17:00:00.000Z', '1996-05-04T17:00:00.000Z', NULL, NULL, 'https://ui-avatars.com/api/?name=Ricky%20Kambuaya&background=6D28D9&color=fff&size=128&bold=true') ON CONFLICT DO NOTHING;
 INSERT INTO "athletes" ("id", "team_id", "name", "position", "status", "last_assessment_date", "date_of_birth", "deleted_at", "deleted_by", "photo_url") VALUES (41, 1, 'Ilija Spasojevic', 'Striker', 'Fit', '2026-06-11T17:00:00.000Z', '1987-09-10T17:00:00.000Z', NULL, NULL, 'https://ui-avatars.com/api/?name=Ilija%20Spasojevic&background=BE123C&color=fff&size=128&bold=true') ON CONFLICT DO NOTHING;
@@ -62,12 +104,16 @@ INSERT INTO "athletes" ("id", "team_id", "name", "position", "status", "last_ass
 INSERT INTO "athletes" ("id", "team_id", "name", "position", "status", "last_assessment_date", "date_of_birth", "deleted_at", "deleted_by", "photo_url") VALUES (105, 2, 'Stefano Lilipaly', 'Striker', 'Underperform', '2026-06-22T17:00:00.000Z', '1997-10-21T17:00:00.000Z', NULL, NULL, 'https://ui-avatars.com/api/?name=Stefano%20Lilipaly&background=B45309&color=fff&size=128&bold=true') ON CONFLICT DO NOTHING;
 INSERT INTO "athletes" ("id", "team_id", "name", "position", "status", "last_assessment_date", "date_of_birth", "deleted_at", "deleted_by", "photo_url") VALUES (106, 2, 'Boaz Solossa', 'Striker', 'Fit', '2026-06-22T17:00:00.000Z', '1998-11-22T17:00:00.000Z', NULL, NULL, 'https://ui-avatars.com/api/?name=Boaz%20Solossa&background=6D28D9&color=fff&size=128&bold=true') ON CONFLICT DO NOTHING;
 INSERT INTO "athletes" ("id", "team_id", "name", "position", "status", "last_assessment_date", "date_of_birth", "deleted_at", "deleted_by", "photo_url") VALUES (107, 2, 'Kurnia Meiga', 'Goalkeeper', 'Rehabilitasi', '2026-06-22T17:00:00.000Z', '1999-12-23T17:00:00.000Z', NULL, NULL, 'https://ui-avatars.com/api/?name=Kurnia%20Meiga&background=BE123C&color=fff&size=128&bold=true') ON CONFLICT DO NOTHING;
+COMMIT;
 
 -- Table: team_settings (2 rows)
+BEGIN;
 INSERT INTO "team_settings" ("id", "team_id", "threshold_prima", "threshold_underperform", "weight_fisik", "weight_bia", "weight_mental", "weight_tidur") VALUES (1, 1, 85, 70, 0.4, 0.25, 0.2, 0.15) ON CONFLICT DO NOTHING;
 INSERT INTO "team_settings" ("id", "team_id", "threshold_prima", "threshold_underperform", "weight_fisik", "weight_bia", "weight_mental", "weight_tidur") VALUES (2, 4, 85, 70, 0.4, 0.25, 0.2, 0.15) ON CONFLICT DO NOTHING;
+COMMIT;
 
 -- Table: team_standards (56 rows)
+BEGIN;
 INSERT INTO "team_standards" ("id", "team_id", "position", "metric_name", "standard_value") VALUES (21, 1, 'Striker', 'Kecepatan (Sprint 30m) (Detik)', 4) ON CONFLICT DO NOTHING;
 INSERT INTO "team_standards" ("id", "team_id", "position", "metric_name", "standard_value") VALUES (22, 1, 'Striker', 'Kekuatan (1RM Squat) (Kg)', 100) ON CONFLICT DO NOTHING;
 INSERT INTO "team_standards" ("id", "team_id", "position", "metric_name", "standard_value") VALUES (23, 1, 'Striker', 'Daya Tahan (VO2 Max) (mL/kg/min)', 55) ON CONFLICT DO NOTHING;
@@ -124,8 +170,10 @@ INSERT INTO "team_standards" ("id", "team_id", "position", "metric_name", "stand
 INSERT INTO "team_standards" ("id", "team_id", "position", "metric_name", "standard_value") VALUES (74, 2, 'Goalkeeper', 'Daya Tahan (VO2 Max) (mL/kg/min)', 40) ON CONFLICT DO NOTHING;
 INSERT INTO "team_standards" ("id", "team_id", "position", "metric_name", "standard_value") VALUES (75, 2, 'Goalkeeper', 'Keseimbangan (Y-Balance) (Cm)', 90) ON CONFLICT DO NOTHING;
 INSERT INTO "team_standards" ("id", "team_id", "position", "metric_name", "standard_value") VALUES (76, 2, 'Goalkeeper', 'InBody Score (0-100)', 80) ON CONFLICT DO NOTHING;
+COMMIT;
 
 -- Table: criteria_weights (24 rows)
+BEGIN;
 INSERT INTO "criteria_weights" ("id", "position", "criteria_name", "weight") VALUES (1, 'Striker', 'Kecepatan', 0.25) ON CONFLICT DO NOTHING;
 INSERT INTO "criteria_weights" ("id", "position", "criteria_name", "weight") VALUES (2, 'Striker', 'Kekuatan', 0.2) ON CONFLICT DO NOTHING;
 INSERT INTO "criteria_weights" ("id", "position", "criteria_name", "weight") VALUES (3, 'Striker', 'Daya Tahan', 0.2) ON CONFLICT DO NOTHING;
@@ -150,8 +198,10 @@ INSERT INTO "criteria_weights" ("id", "position", "criteria_name", "weight") VAL
 INSERT INTO "criteria_weights" ("id", "position", "criteria_name", "weight") VALUES (22, 'Goalkeeper', 'Fleksibilitas', 0.15) ON CONFLICT DO NOTHING;
 INSERT INTO "criteria_weights" ("id", "position", "criteria_name", "weight") VALUES (23, 'Goalkeeper', 'Keseimbangan', 0.1) ON CONFLICT DO NOTHING;
 INSERT INTO "criteria_weights" ("id", "position", "criteria_name", "weight") VALUES (24, 'Goalkeeper', 'Kelincahan', 0.1) ON CONFLICT DO NOTHING;
+COMMIT;
 
 -- Table: exercise_library (10 rows)
+BEGIN;
 INSERT INTO "exercise_library" ("id", "name", "type", "focus_area", "description", "mapped_metric", "frequency", "intensity", "time_duration", "type_fitt", "sets", "reps", "deleted_at", "deleted_by") VALUES (1, 'Sprint 100m', 'Cardio', 'Kecepatan', 'Latihan sprint jarak pendek', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "exercise_library" ("id", "name", "type", "focus_area", "description", "mapped_metric", "frequency", "intensity", "time_duration", "type_fitt", "sets", "reps", "deleted_at", "deleted_by") VALUES (2, 'Squat', 'Strength', 'Kekuatan Kaki', 'Latihan kekuatan otot kaki', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "exercise_library" ("id", "name", "type", "focus_area", "description", "mapped_metric", "frequency", "intensity", "time_duration", "type_fitt", "sets", "reps", "deleted_at", "deleted_by") VALUES (3, 'Plank', 'Core', 'Keseimbangan', 'Latihan stabilitas core', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL) ON CONFLICT DO NOTHING;
@@ -162,8 +212,10 @@ INSERT INTO "exercise_library" ("id", "name", "type", "focus_area", "description
 INSERT INTO "exercise_library" ("id", "name", "type", "focus_area", "description", "mapped_metric", "frequency", "intensity", "time_duration", "type_fitt", "sets", "reps", "deleted_at", "deleted_by") VALUES (8, 'Long Distance Run 5km', 'Cardio', 'Daya Tahan', 'Lari jarak menengah 5 kilometer.', 'VO2Max', '1x Seminggu', 'Low', '30 Menit', 'Continuous', 1, 1, NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "exercise_library" ("id", "name", "type", "focus_area", "description", "mapped_metric", "frequency", "intensity", "time_duration", "type_fitt", "sets", "reps", "deleted_at", "deleted_by") VALUES (9, 'Core Stability Plank', 'Core', 'Stabilitas', 'Plank hold untuk kekuatan otot perut dan punggung bawah.', 'Push Up', 'Setiap Hari', 'Medium', '10 Menit', 'Isometric', 3, 1, NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "exercise_library" ("id", "name", "type", "focus_area", "description", "mapped_metric", "frequency", "intensity", "time_duration", "type_fitt", "sets", "reps", "deleted_at", "deleted_by") VALUES (10, 'Dynamic Stretching', 'Flexibility', 'Fleksibilitas', 'Peregangan dinamis sebelum sesi latihan utama.', 'Sit and Reach', 'Setiap Hari', 'Low', '15 Menit', 'Warm Up', 1, 1, NULL, NULL) ON CONFLICT DO NOTHING;
+COMMIT;
 
 -- Table: training_programs (80 rows)
+BEGIN;
 INSERT INTO "training_programs" ("id", "athlete_id", "exercise_id", "frequency", "intensity", "time", "type_fitt", "volume", "progression", "sets", "reps", "deleted_at", "deleted_by") VALUES (166, 2, 1, '3x Seminggu (Fokus Kelemahan)', 'Tinggi', '45 Menit', 'Cardio', '3 Sets', 'Bertahap +5% per minggu', 3, 12, NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "training_programs" ("id", "athlete_id", "exercise_id", "frequency", "intensity", "time", "type_fitt", "volume", "progression", "sets", "reps", "deleted_at", "deleted_by") VALUES (170, 2, 5, '2x Seminggu', 'Sedang', '45 Menit', 'Cardio', '3 Sets', 'Bertahap +5% per minggu', 3, 12, NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "training_programs" ("id", "athlete_id", "exercise_id", "frequency", "intensity", "time", "type_fitt", "volume", "progression", "sets", "reps", "deleted_at", "deleted_by") VALUES (176, 30, 1, '3x Seminggu (Fokus Kelemahan)', 'Tinggi', '45 Menit', 'Cardio', '3 Sets', 'Bertahap +5% per minggu', 3, 12, NULL, NULL) ON CONFLICT DO NOTHING;
@@ -244,8 +296,10 @@ INSERT INTO "training_programs" ("id", "athlete_id", "exercise_id", "frequency",
 INSERT INTO "training_programs" ("id", "athlete_id", "exercise_id", "frequency", "intensity", "time", "type_fitt", "volume", "progression", "sets", "reps", "deleted_at", "deleted_by") VALUES (233, 103, 5, '2x Seminggu', 'Sedang', '45 Menit', 'Cardio', '3 Sets', 'Bertahap +5% per minggu', 3, 12, NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "training_programs" ("id", "athlete_id", "exercise_id", "frequency", "intensity", "time", "type_fitt", "volume", "progression", "sets", "reps", "deleted_at", "deleted_by") VALUES (234, 104, 1, '3x Seminggu (Fokus Kelemahan)', 'Tinggi', '45 Menit', 'Cardio', '3 Sets', 'Bertahap +5% per minggu', 3, 12, NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "training_programs" ("id", "athlete_id", "exercise_id", "frequency", "intensity", "time", "type_fitt", "volume", "progression", "sets", "reps", "deleted_at", "deleted_by") VALUES (236, 105, 1, '3x Seminggu (Fokus Kelemahan)', 'Tinggi', '45 Menit', 'Cardio', '3 Sets', 'Bertahap +5% per minggu', 3, 12, NULL, NULL) ON CONFLICT DO NOTHING;
+COMMIT;
 
 -- Table: assessments (171 rows)
+BEGIN;
 INSERT INTO "assessments" ("id", "athlete_id", "user_id", "date", "weight_kg", "notes") VALUES (817, 43, 1, '2026-06-22T17:00:00.000Z', NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "assessments" ("id", "athlete_id", "user_id", "date", "weight_kg", "notes") VALUES (818, 44, 1, '2026-05-13T17:00:00.000Z', NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "assessments" ("id", "athlete_id", "user_id", "date", "weight_kg", "notes") VALUES (819, 44, 1, '2026-05-23T17:00:00.000Z', NULL, NULL) ON CONFLICT DO NOTHING;
@@ -417,8 +471,10 @@ INSERT INTO "assessments" ("id", "athlete_id", "user_id", "date", "weight_kg", "
 INSERT INTO "assessments" ("id", "athlete_id", "user_id", "date", "weight_kg", "notes") VALUES (815, 43, 1, '2026-06-02T17:00:00.000Z', NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "assessments" ("id", "athlete_id", "user_id", "date", "weight_kg", "notes") VALUES (816, 43, 1, '2026-06-12T17:00:00.000Z', NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "assessments" ("id", "athlete_id", "user_id", "date", "weight_kg", "notes") VALUES (883, 35, 1, '2026-10-08T17:00:00.000Z', NULL, NULL) ON CONFLICT DO NOTHING;
+COMMIT;
 
 -- Table: assessment_metrics (2557 rows)
+BEGIN;
 INSERT INTO "assessment_metrics" ("id", "assessment_id", "metric_category", "metric_name", "value") VALUES (10929, 816, 'Fisik & BIA', 'Kecepatan (Sprint 30m) (Detik)', '3.76') ON CONFLICT DO NOTHING;
 INSERT INTO "assessment_metrics" ("id", "assessment_id", "metric_category", "metric_name", "value") VALUES (10930, 816, 'Fisik & BIA', 'Kekuatan (1RM Squat) (Kg)', '146.17') ON CONFLICT DO NOTHING;
 INSERT INTO "assessment_metrics" ("id", "assessment_id", "metric_category", "metric_name", "value") VALUES (10931, 816, 'Fisik & BIA', 'Daya Tahan (VO₂ Max) (mL/kg/min)', '62.06') ON CONFLICT DO NOTHING;
@@ -2976,24 +3032,30 @@ INSERT INTO "assessment_metrics" ("id", "assessment_id", "metric_category", "met
 INSERT INTO "assessment_metrics" ("id", "assessment_id", "metric_category", "metric_name", "value") VALUES (10365, 772, 'Mental & Tidur', 'Kualitas Tidur (1-10)', '7.50') ON CONFLICT DO NOTHING;
 INSERT INTO "assessment_metrics" ("id", "assessment_id", "metric_category", "metric_name", "value") VALUES (10163, 757, 'Fisik & BIA', 'Kekuatan (1RM Squat) (Kg)', '65.00') ON CONFLICT DO NOTHING;
 INSERT INTO "assessment_metrics" ("id", "assessment_id", "metric_category", "metric_name", "value") VALUES (10164, 757, 'Fisik & BIA', 'Daya Tahan (VO₂ Max) (mL/kg/min)', '25.00') ON CONFLICT DO NOTHING;
+COMMIT;
 
 -- Table: injury_records (6 rows)
+BEGIN;
 INSERT INTO "injury_records" ("id", "athlete_id", "injury_type", "severity_level", "status", "estimated_recovery", "notes", "date", "deleted_at", "deleted_by") VALUES (12, 1, 'Torn ACL (Star Player)', 'Berat', 'Aktif', NULL, NULL, '2026-06-20T17:00:00.000Z', NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "injury_records" ("id", "athlete_id", "injury_type", "severity_level", "status", "estimated_recovery", "notes", "date", "deleted_at", "deleted_by") VALUES (13, 46, 'Ankle Sprain', 'Ringan', 'Rehabilitasi', NULL, NULL, '2026-06-08T17:00:00.000Z', NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "injury_records" ("id", "athlete_id", "injury_type", "severity_level", "status", "estimated_recovery", "notes", "date", "deleted_at", "deleted_by") VALUES (14, 101, 'Hamstring Tear (Star Player)', 'Sedang', 'Aktif', NULL, NULL, '2026-06-17T17:00:00.000Z', NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "injury_records" ("id", "athlete_id", "injury_type", "severity_level", "status", "estimated_recovery", "notes", "date", "deleted_at", "deleted_by") VALUES (15, 107, 'Knee Strain', 'Ringan', 'Rehabilitasi', NULL, NULL, '2026-06-12T17:00:00.000Z', NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "injury_records" ("id", "athlete_id", "injury_type", "severity_level", "status", "estimated_recovery", "notes", "date", "deleted_at", "deleted_by") VALUES (20, 28, 'Hamstring Strain', 'Ringan', 'Rehabilitasi', '2 minggu', 'Pemulihan bertahap pasca cedera ringan', '2026-06-27T17:00:00.000Z', NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "injury_records" ("id", "athlete_id", "injury_type", "severity_level", "status", "estimated_recovery", "notes", "date", "deleted_at", "deleted_by") VALUES (21, 34, 'Keseleo Lutut Kanan', 'Sedang', 'Masa Penyembuhan', '1 Bulan', 'Kena selengkat tim lain.', '2026-10-08T17:00:00.000Z', NULL, NULL) ON CONFLICT DO NOTHING;
+COMMIT;
 
 -- Table: rtp_protocols (6 rows)
+BEGIN;
 INSERT INTO "rtp_protocols" ("id", "injury_id", "athlete_id", "current_stage", "status", "notes", "created_at") VALUES (1, 12, 1, 1, 'In Progress', 'Protokol RTP otomatis untuk: Torn ACL (Star Player)', '2026-10-07T08:10:24.239Z') ON CONFLICT DO NOTHING;
 INSERT INTO "rtp_protocols" ("id", "injury_id", "athlete_id", "current_stage", "status", "notes", "created_at") VALUES (2, 13, 46, 1, 'In Progress', 'Protokol RTP otomatis untuk: Ankle Sprain', '2026-10-07T08:10:27.142Z') ON CONFLICT DO NOTHING;
 INSERT INTO "rtp_protocols" ("id", "injury_id", "athlete_id", "current_stage", "status", "notes", "created_at") VALUES (3, 14, 101, 1, 'In Progress', 'Protokol RTP otomatis untuk: Hamstring Tear (Star Player)', '2026-10-07T08:10:29.079Z') ON CONFLICT DO NOTHING;
 INSERT INTO "rtp_protocols" ("id", "injury_id", "athlete_id", "current_stage", "status", "notes", "created_at") VALUES (4, 15, 107, 1, 'In Progress', 'Protokol RTP otomatis untuk: Knee Strain', '2026-10-07T08:10:31.014Z') ON CONFLICT DO NOTHING;
 INSERT INTO "rtp_protocols" ("id", "injury_id", "athlete_id", "current_stage", "status", "notes", "created_at") VALUES (5, 20, 28, 1, 'In Progress', 'Protokol RTP otomatis untuk: Hamstring Strain', '2026-10-07T08:10:32.906Z') ON CONFLICT DO NOTHING;
 INSERT INTO "rtp_protocols" ("id", "injury_id", "athlete_id", "current_stage", "status", "notes", "created_at") VALUES (6, 21, 34, 1, 'In Progress', 'Protokol RTP otomatis untuk cedera: Keseleo Lutut Kanan', '2026-10-09T08:05:17.191Z') ON CONFLICT DO NOTHING;
+COMMIT;
 
 -- Table: rtp_milestones (30 rows)
+BEGIN;
 INSERT INTO "rtp_milestones" ("id", "rtp_protocol_id", "stage_number", "stage_name", "criteria_description", "medical_signoff", "medical_signoff_by", "medical_signoff_at", "notes", "completed_at") VALUES (1, 1, 1, 'Istirahat Medis & Fisioterapi Awal', 'Pengurangan nyeri, kontrol inflamasi, dan perawatan klinis pasca-cedera.', FALSE, NULL, NULL, NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "rtp_milestones" ("id", "rtp_protocol_id", "stage_number", "stage_name", "criteria_description", "medical_signoff", "medical_signoff_by", "medical_signoff_at", "notes", "completed_at") VALUES (2, 1, 2, 'Mobilisasi & Latihan Kardio Ringan', 'Peregangan sendi, sepeda statis, atau latihan akuatik tanpa benturan fisik.', FALSE, NULL, NULL, NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "rtp_milestones" ("id", "rtp_protocol_id", "stage_number", "stage_name", "criteria_description", "medical_signoff", "medical_signoff_by", "medical_signoff_at", "notes", "completed_at") VALUES (3, 1, 3, 'Latihan Fisik Non-Kontak & Agility', 'Lari di lapangan, perubahan arah (cutting), dan drill teknik individual.', FALSE, NULL, NULL, NULL, NULL) ON CONFLICT DO NOTHING;
@@ -3024,15 +3086,19 @@ INSERT INTO "rtp_milestones" ("id", "rtp_protocol_id", "stage_number", "stage_na
 INSERT INTO "rtp_milestones" ("id", "rtp_protocol_id", "stage_number", "stage_name", "criteria_description", "medical_signoff", "medical_signoff_by", "medical_signoff_at", "notes", "completed_at") VALUES (28, 6, 3, 'Latihan Fisik Non-Kontak & Agility', 'Lari di lapangan, perubahan arah (cutting), dan drill teknik individual.', FALSE, NULL, NULL, NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "rtp_milestones" ("id", "rtp_protocol_id", "stage_number", "stage_name", "criteria_description", "medical_signoff", "medical_signoff_by", "medical_signoff_at", "notes", "completed_at") VALUES (29, 6, 4, 'Latihan Tim Penuh (Full Training)', 'Bergabung dalam sesi latihan taktis dan fisik bersama tim dengan pantauan intensif.', FALSE, NULL, NULL, NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "rtp_milestones" ("id", "rtp_protocol_id", "stage_number", "stage_name", "criteria_description", "medical_signoff", "medical_signoff_by", "medical_signoff_at", "notes", "completed_at") VALUES (30, 6, 5, 'Siap Bertanding (Full Return to Play)', 'Kondisi fisik prima 100% dan siap diturunkan dalam pertandingan resmi.', FALSE, NULL, NULL, NULL, NULL) ON CONFLICT DO NOTHING;
+COMMIT;
 
 -- Table: matches (5 rows)
+BEGIN;
 INSERT INTO "matches" ("id", "team_id", "opponent_name", "match_date", "venue", "competition", "result_status", "score") VALUES (1, 1, 'Persija Jakarta', '2026-04-30T17:00:00.000Z', 'Gelora Bung Karno', 'Liga 1', 'W', '2-1') ON CONFLICT DO NOTHING;
 INSERT INTO "matches" ("id", "team_id", "opponent_name", "match_date", "venue", "competition", "result_status", "score") VALUES (3, 1, 'Persebaya', '2026-05-14T17:00:00.000Z', 'Gelora Bung Tomo', 'Liga 1', 'W', '3-0') ON CONFLICT DO NOTHING;
 INSERT INTO "matches" ("id", "team_id", "opponent_name", "match_date", "venue", "competition", "result_status", "score") VALUES (2, 1, 'Persib Bandung', '2026-05-07T17:00:00.000Z', 'Gelora Bandung Lautan Api', 'Liga 1', 'D', '1-1') ON CONFLICT DO NOTHING;
 INSERT INTO "matches" ("id", "team_id", "opponent_name", "match_date", "venue", "competition", "result_status", "score") VALUES (5, 1, 'Bali United', '2026-05-28T17:00:00.000Z', 'Kapten I Wayan Dipta', 'Liga 1', 'D', '2-2') ON CONFLICT DO NOTHING;
 INSERT INTO "matches" ("id", "team_id", "opponent_name", "match_date", "venue", "competition", "result_status", "score") VALUES (4, 1, 'Arema FC', '2026-05-21T17:00:00.000Z', 'Kanjuruhan', 'Liga 1', 'L', '0-2') ON CONFLICT DO NOTHING;
+COMMIT;
 
 -- Table: match_statistics (70 rows)
+BEGIN;
 INSERT INTO "match_statistics" ("id", "match_id", "athlete_id", "minutes_played", "goals", "assists", "yellow_cards", "red_cards", "rating", "shots_on_target", "key_passes", "tackles", "interceptions", "clearances") VALUES (1, 1, 41, 82, 0, 0, 0, 0, 8.2, 0, 0, 0, 0, 0) ON CONFLICT DO NOTHING;
 INSERT INTO "match_statistics" ("id", "match_id", "athlete_id", "minutes_played", "goals", "assists", "yellow_cards", "red_cards", "rating", "shots_on_target", "key_passes", "tackles", "interceptions", "clearances") VALUES (2, 1, 44, 80, 0, 1, 0, 0, 8.3, 0, 0, 0, 0, 0) ON CONFLICT DO NOTHING;
 INSERT INTO "match_statistics" ("id", "match_id", "athlete_id", "minutes_played", "goals", "assists", "yellow_cards", "red_cards", "rating", "shots_on_target", "key_passes", "tackles", "interceptions", "clearances") VALUES (3, 1, 1, 64, 0, 0, 0, 0, 7.1, 0, 0, 0, 0, 0) ON CONFLICT DO NOTHING;
@@ -3103,14 +3169,18 @@ INSERT INTO "match_statistics" ("id", "match_id", "athlete_id", "minutes_played"
 INSERT INTO "match_statistics" ("id", "match_id", "athlete_id", "minutes_played", "goals", "assists", "yellow_cards", "red_cards", "rating", "shots_on_target", "key_passes", "tackles", "interceptions", "clearances") VALUES (68, 5, 33, 78, 0, 0, 0, 0, 7.9, 0, 0, 0, 0, 0) ON CONFLICT DO NOTHING;
 INSERT INTO "match_statistics" ("id", "match_id", "athlete_id", "minutes_played", "goals", "assists", "yellow_cards", "red_cards", "rating", "shots_on_target", "key_passes", "tackles", "interceptions", "clearances") VALUES (69, 5, 4, 90, 0, 0, 1, 1, 7.1, 0, 0, 0, 0, 0) ON CONFLICT DO NOTHING;
 INSERT INTO "match_statistics" ("id", "match_id", "athlete_id", "minutes_played", "goals", "assists", "yellow_cards", "red_cards", "rating", "shots_on_target", "key_passes", "tackles", "interceptions", "clearances") VALUES (70, 5, 35, 70, 0, 1, 1, 0, 8.1, 0, 0, 0, 0, 0) ON CONFLICT DO NOTHING;
+COMMIT;
 
 -- Table: team_schedules (4 rows)
+BEGIN;
 INSERT INTO "team_schedules" ("id", "team_id", "date", "title", "target", "session_type", "time_range", "created_at", "deleted_at", "deleted_by") VALUES (1, 1, '2026-06-14T00:11:25.086Z', 'Tactical & Fitness', 'All Players', 'Pagi', '08:00 - 10:00', '2026-06-12T17:11:25.269Z', NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "team_schedules" ("id", "team_id", "date", "title", "target", "session_type", "time_range", "created_at", "deleted_at", "deleted_by") VALUES (2, 1, '2026-06-15T00:11:25.086Z', 'Recovery Session', 'Starting XI', 'Sore', '16:00 - 17:30', '2026-06-12T17:11:25.527Z', NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "team_schedules" ("id", "team_id", "date", "title", "target", "session_type", "time_range", "created_at", "deleted_at", "deleted_by") VALUES (3, 1, '2026-06-16T00:11:25.086Z', 'Set Piece Practice', 'All Players', 'Pagi', '08:00 - 10:00', '2026-06-12T17:11:25.774Z', NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "team_schedules" ("id", "team_id", "date", "title", "target", "session_type", "time_range", "created_at", "deleted_at", "deleted_by") VALUES (4, 1, '2026-06-17T00:11:25.086Z', 'Match vs Persija', 'Match Squad', 'Sore', '15:30 - 18:00', '2026-06-12T17:11:26.017Z', NULL, NULL) ON CONFLICT DO NOTHING;
+COMMIT;
 
 -- Table: workload_records (310 rows)
+BEGIN;
 INSERT INTO "workload_records" ("id", "athlete_id", "team_id", "date", "duration_minutes", "rpe", "workload", "session_type", "notes", "created_at", "completed") VALUES (1119, 27, 1, '2026-10-08T17:00:00.000Z', 90, 3, 270, 'Latihan Fisik', 'Catatan sRPE: Latihan Fisik', '2026-10-09T00:29:09.798Z', FALSE) ON CONFLICT DO NOTHING;
 INSERT INTO "workload_records" ("id", "athlete_id", "team_id", "date", "duration_minutes", "rpe", "workload", "session_type", "notes", "created_at", "completed") VALUES (1120, 46, 1, '2026-10-08T17:00:00.000Z', 90, 3, 270, 'Latihan Fisik', 'Catatan sRPE: Latihan Fisik', '2026-10-09T00:29:09.798Z', FALSE) ON CONFLICT DO NOTHING;
 INSERT INTO "workload_records" ("id", "athlete_id", "team_id", "date", "duration_minutes", "rpe", "workload", "session_type", "notes", "created_at", "completed") VALUES (1121, 35, 1, '2026-10-08T17:00:00.000Z', 90, 3, 270, 'Latihan Fisik', 'Catatan sRPE: Latihan Fisik', '2026-10-09T00:29:09.798Z', FALSE) ON CONFLICT DO NOTHING;
@@ -3421,20 +3491,26 @@ INSERT INTO "workload_records" ("id", "athlete_id", "team_id", "date", "duration
 INSERT INTO "workload_records" ("id", "athlete_id", "team_id", "date", "duration_minutes", "rpe", "workload", "session_type", "notes", "created_at", "completed") VALUES (1020, 107, 2, '2026-06-26T17:00:00.000Z', 40, 4, 160, 'Pemulihan', 'Sesi pemulihan ringan / rehabilitasi', '2026-06-29T09:12:28.539Z', FALSE) ON CONFLICT DO NOTHING;
 INSERT INTO "workload_records" ("id", "athlete_id", "team_id", "date", "duration_minutes", "rpe", "workload", "session_type", "notes", "created_at", "completed") VALUES (1021, 107, 2, '2026-06-27T17:00:00.000Z', 40, 5, 200, 'Pemulihan', 'Sesi pemulihan ringan / rehabilitasi', '2026-06-29T09:12:28.539Z', FALSE) ON CONFLICT DO NOTHING;
 INSERT INTO "workload_records" ("id", "athlete_id", "team_id", "date", "duration_minutes", "rpe", "workload", "session_type", "notes", "created_at", "completed") VALUES (1022, 107, 2, '2026-06-28T17:00:00.000Z', 35, 4, 140, 'Pemulihan', 'Sesi pemulihan ringan / rehabilitasi', '2026-06-29T09:12:28.539Z', FALSE) ON CONFLICT DO NOTHING;
+COMMIT;
 
 -- Table: support_tickets (5 rows)
+BEGIN;
 INSERT INTO "support_tickets" ("id", "ticket_type", "status", "email", "name", "details", "created_at", "resolved_at") VALUES (1, 'account_creation', 'resolved', 'ditto@test.com', 'Muhammad Ghifary Andriandtio', '{"message":"Saya pelatih baru untuk TIM U-17 UPNVJ"}'::jsonb, '2026-06-14T19:13:06.121Z', '2026-06-14T19:13:25.866Z') ON CONFLICT DO NOTHING;
 INSERT INTO "support_tickets" ("id", "ticket_type", "status", "email", "name", "details", "created_at", "resolved_at") VALUES (2, 'Kendala Teknis', 'resolved', 'medis@test.com', 'Dr. Budi', '{"message":"Test"}'::jsonb, '2026-10-06T02:47:35.991Z', '2026-10-06T02:48:04.072Z') ON CONFLICT DO NOTHING;
 INSERT INTO "support_tickets" ("id", "ticket_type", "status", "email", "name", "details", "created_at", "resolved_at") VALUES (3, 'Reset Kata Sandi', 'resolved', 'pelatih@test.com', 'Coach Andi', '{"message":"Saya butuh perubahan password","resolved_by":"Administrator","resolved_action":"process_account","resolution_notes":null,"resolved_by_email":"admin@test.com","resolved_action_label":"Pembuatan Akun Diproses"}'::jsonb, '2026-10-09T00:34:15.442Z', '2026-10-09T00:35:43.869Z') ON CONFLICT DO NOTHING;
 INSERT INTO "support_tickets" ("id", "ticket_type", "status", "email", "name", "details", "created_at", "resolved_at") VALUES (4, 'account_creation', 'resolved', '2210512045@mahasiswa.upnvj.ac.id', 'Muhammad Ghifary Andriandito', '{"message":"Tim medis baru untuk Tim Utama","resolved_by":"Administrator","resolved_action":"process_account","resolution_notes":null,"resolved_by_email":"admin@test.com","resolved_action_label":"Pembuatan Akun Diproses"}'::jsonb, '2026-10-09T00:52:01.164Z', '2026-10-09T00:52:12.860Z') ON CONFLICT DO NOTHING;
 INSERT INTO "support_tickets" ("id", "ticket_type", "status", "email", "name", "details", "created_at", "resolved_at") VALUES (5, 'Reset Kata Sandi', 'resolved', 'pelatih@test.com', 'Coach Andi', '{"message":"Ubah sandi ke awal","resolved_by":"Administrator","resolved_action":"process_account","resolution_notes":null,"resolved_by_email":"admin@test.com","resolved_action_label":"Pembuatan Akun Diproses"}'::jsonb, '2026-11-14T22:21:58.253Z', '2026-11-14T22:22:20.519Z') ON CONFLICT DO NOTHING;
+COMMIT;
 
 -- Table: recommendation_rules (3 rows)
+BEGIN;
 INSERT INTO "recommendation_rules" ("id", "priority", "trigger_condition", "recommendation_text") VALUES (1, 1, '{"Skor Stres (1-10)": ">7"}', 'Perhatian: Tingkat stres tinggi. Disarankan untuk menjadwalkan sesi dengan psikolog tim atau memberikan cuti 1 hari.') ON CONFLICT DO NOTHING;
 INSERT INTO "recommendation_rules" ("id", "priority", "trigger_condition", "recommendation_text") VALUES (2, 2, '{"Durasi Tidur (Jam)": "<6", "Kecepatan (Sprint 30m) (Detik)": ">4.5"}', 'Peringatan Fisik: Kurang tidur berdampak pada kecepatan sprint. Wajibkan sesi recovery aktif dan pantau jam tidur.') ON CONFLICT DO NOTHING;
 INSERT INTO "recommendation_rules" ("id", "priority", "trigger_condition", "recommendation_text") VALUES (3, 3, '{"Daya Tahan (VO2 Max) (mL/kg/min)": "<45"}', 'Performa: VO2 Max di bawah standar. Tambahkan sesi aerobik intensitas sedang 2x seminggu.') ON CONFLICT DO NOTHING;
+COMMIT;
 
 -- Table: notifications (11 rows)
+BEGIN;
 INSERT INTO "notifications" ("id", "user_id", "team_id", "athlete_id", "title", "message", "alert_type", "priority", "is_read", "created_at") VALUES (1, NULL, 2, 101, '⚠️ Beban Latihan Ekstrem (RPE Tinggi)', 'Andritany Ardhiyasa baru saja mencatat sesi dengan RPE 10 (Beban: 900). Pantau risiko kelelahan dan kebugarannya.', 'ACWR_SPIKE', 'High', TRUE, '2026-10-09T07:46:44.040Z') ON CONFLICT DO NOTHING;
 INSERT INTO "notifications" ("id", "user_id", "team_id", "athlete_id", "title", "message", "alert_type", "priority", "is_read", "created_at") VALUES (2, NULL, 2, 98, '⚠️ Beban Latihan Ekstrem (RPE Tinggi)', 'Bayu Pradana baru saja mencatat sesi dengan RPE 10 (Beban: 900). Pantau risiko kelelahan dan kebugarannya.', 'ACWR_SPIKE', 'High', TRUE, '2026-10-09T07:46:44.763Z') ON CONFLICT DO NOTHING;
 INSERT INTO "notifications" ("id", "user_id", "team_id", "athlete_id", "title", "message", "alert_type", "priority", "is_read", "created_at") VALUES (3, NULL, 2, 106, '⚠️ Beban Latihan Ekstrem (RPE Tinggi)', 'Boaz Solossa baru saja mencatat sesi dengan RPE 10 (Beban: 900). Pantau risiko kelelahan dan kebugarannya.', 'ACWR_SPIKE', 'High', TRUE, '2026-10-09T07:46:45.505Z') ON CONFLICT DO NOTHING;
@@ -3446,8 +3522,10 @@ INSERT INTO "notifications" ("id", "user_id", "team_id", "athlete_id", "title", 
 INSERT INTO "notifications" ("id", "user_id", "team_id", "athlete_id", "title", "message", "alert_type", "priority", "is_read", "created_at") VALUES (9, NULL, 2, 99, '⚠️ Beban Latihan Ekstrem (RPE Tinggi)', 'Rizky Pora baru saja mencatat sesi dengan RPE 10 (Beban: 900). Pantau risiko kelelahan dan kebugarannya.', 'ACWR_SPIKE', 'High', TRUE, '2026-10-09T07:46:49.859Z') ON CONFLICT DO NOTHING;
 INSERT INTO "notifications" ("id", "user_id", "team_id", "athlete_id", "title", "message", "alert_type", "priority", "is_read", "created_at") VALUES (10, NULL, 2, 105, '⚠️ Beban Latihan Ekstrem (RPE Tinggi)', 'Stefano Lilipaly baru saja mencatat sesi dengan RPE 10 (Beban: 900). Pantau risiko kelelahan dan kebugarannya.', 'ACWR_SPIKE', 'High', TRUE, '2026-10-09T07:46:50.593Z') ON CONFLICT DO NOTHING;
 INSERT INTO "notifications" ("id", "user_id", "team_id", "athlete_id", "title", "message", "alert_type", "priority", "is_read", "created_at") VALUES (11, NULL, 1, 34, '🚨 Catatan Cedera Baru: Kevin Sanjaya', 'Kevin Sanjaya mengalami cedera Keseleo Lutut Kanan (Sedang). Protokol pemulihan RTP 5 Tahap telah dimulai oleh tim medis.', 'RTP_UPDATE', 'High', FALSE, '2026-10-09T08:05:19.896Z') ON CONFLICT DO NOTHING;
+COMMIT;
 
 -- Table: activity_logs (191 rows)
+BEGIN;
 INSERT INTO "activity_logs" ("id", "user_id", "action", "category", "status", "ip_address", "created_at") VALUES (1, 3, 'Login Berhasil', 'Aktivitas', 'Berhasil', '::ffff:127.0.0.1', '2026-06-13T00:57:36.514Z') ON CONFLICT DO NOTHING;
 INSERT INTO "activity_logs" ("id", "user_id", "action", "category", "status", "ip_address", "created_at") VALUES (2, 1, 'Login Berhasil', 'Aktivitas', 'Berhasil', '::ffff:127.0.0.1', '2026-06-13T00:57:42.077Z') ON CONFLICT DO NOTHING;
 INSERT INTO "activity_logs" ("id", "user_id", "action", "category", "status", "ip_address", "created_at") VALUES (3, 3, 'Login Berhasil', 'Aktivitas', 'Berhasil', '::ffff:127.0.0.1', '2026-06-13T00:58:18.864Z') ON CONFLICT DO NOTHING;
@@ -3639,8 +3717,9 @@ INSERT INTO "activity_logs" ("id", "user_id", "action", "category", "status", "i
 INSERT INTO "activity_logs" ("id", "user_id", "action", "category", "status", "ip_address", "created_at") VALUES (189, 3, 'Memperbarui pengguna (ID: 2)', 'Aktivitas', 'Berhasil', '::1', '2026-11-14T22:23:02.663Z') ON CONFLICT DO NOTHING;
 INSERT INTO "activity_logs" ("id", "user_id", "action", "category", "status", "ip_address", "created_at") VALUES (190, 2, 'Login Berhasil', 'Aktivitas', 'Berhasil', '::1', '2026-11-24T20:40:21.157Z') ON CONFLICT DO NOTHING;
 INSERT INTO "activity_logs" ("id", "user_id", "action", "category", "status", "ip_address", "created_at") VALUES (191, 1, 'Login Berhasil', 'Aktivitas', 'Berhasil', '::1', '2026-11-24T20:41:30.320Z') ON CONFLICT DO NOTHING;
+COMMIT;
 
--- Reset serial sequences
+-- 4. Reset serial sequences
 SELECT setval(pg_get_serial_sequence('"teams"', 'id'), COALESCE((SELECT MAX(id) FROM "teams"), 1), true);
 SELECT setval(pg_get_serial_sequence('"users"', 'id'), COALESCE((SELECT MAX(id) FROM "users"), 1), true);
 SELECT setval(pg_get_serial_sequence('"athletes"', 'id'), COALESCE((SELECT MAX(id) FROM "athletes"), 1), true);
@@ -3661,5 +3740,3 @@ SELECT setval(pg_get_serial_sequence('"support_tickets"', 'id'), COALESCE((SELEC
 SELECT setval(pg_get_serial_sequence('"recommendation_rules"', 'id'), COALESCE((SELECT MAX(id) FROM "recommendation_rules"), 1), true);
 SELECT setval(pg_get_serial_sequence('"notifications"', 'id'), COALESCE((SELECT MAX(id) FROM "notifications"), 1), true);
 SELECT setval(pg_get_serial_sequence('"activity_logs"', 'id'), COALESCE((SELECT MAX(id) FROM "activity_logs"), 1), true);
-
-COMMIT;
