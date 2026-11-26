@@ -1,0 +1,13 @@
+node_modules
+.git
+.gitignore
+*.pdf
+*.docx
+*.txt
+*.zip
+scratch_pdf
+temp_docx_extract
+brain
+logs
+dist
+coverage

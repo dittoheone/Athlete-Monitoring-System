@@ -1,6 +1,7 @@
 const express = require("express");
 const { authenticateToken } = require("../middleware/auth");
 const queries = require("../database/queries");
+const { pool } = require("../database/init");
 
 const router = express.Router();
 router.use(authenticateToken);
@@ -31,15 +32,23 @@ router.get("/athlete/:athleteId", async (req, res) => {
       (req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null))
     );
 
+    // Calculate actual SPK scores to display in the frontend/PDF
+    const spkData = await queries.calculateAthleteStatus(athleteId, pool);
+
     res.json({
       athlete: {
         id: athlete.id,
         name: athlete.name,
-        status: athlete.status,
+        status: spkData.status || athlete.status,
         position: athlete.position,
       },
       ruleBased: ruleRecommendations,
-      trainingSuggestions: trainingRecommendations,
+      trainingSuggestions: trainingRecommendations.exercises || trainingRecommendations,
+      weakestStat: trainingRecommendations.weakestStat || null,
+      spkScore: spkData.spkScore,
+      fisikScore: spkData.fisikScore,
+      mentalScore: spkData.mentalScore,
+      tidurDurasi: spkData.tidurDurasi
     });
   } catch (error) {
     console.error(error);
@@ -73,7 +82,7 @@ router.post("/training-program", async (req, res) => {
   }
 });
 
-// Get auto-generated exercise recommendations for an athlete
+// Rekomendasi program latihan berdasarkan evaluasi atlet
 router.get("/training/:athleteId", async (req, res) => {
   try {
     const { athleteId } = req.params;

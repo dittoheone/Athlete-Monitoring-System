@@ -26,6 +26,7 @@ module.exports = {
   JWT_SECRET: process.env.JWT_SECRET || 'dev-secret-key-change-in-production-min-32-chars',
   JWT_EXPIRATION: process.env.JWT_EXPIRATION || '24h',
   BCRYPT_ROUNDS: parseInt(process.env.BCRYPT_ROUNDS) || 12,
+  ADMIN_RECOVERY_KEY: process.env.ADMIN_RECOVERY_KEY || 'AMS-MASTER-RECOVERY-2026',
   
   // Server
   PORT: parseInt(process.env.PORT) || 5000,

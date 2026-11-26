@@ -119,6 +119,32 @@ router.post("/", authorizeRole("medis"), async (req, res) => {
         .json({ error: "Athlete ID, date, and metrics required" });
     }
 
+    // Input Validation per Proposal Section 2.4.1 B.b: reject non-numeric and out-of-bound percentages
+    if (typeof metrics === 'object' && metrics !== null) {
+      for (const [category, categoryMetrics] of Object.entries(metrics)) {
+        if (typeof categoryMetrics === 'object' && categoryMetrics !== null) {
+          for (const [metricName, val] of Object.entries(categoryMetrics)) {
+            if (val === null || val === undefined || val === '') continue;
+            const numVal = Number(val);
+            if (isNaN(numVal)) {
+              return res.status(400).json({ error: `Nilai untuk metrik '${metricName}' harus berupa angka numerik` });
+            }
+            const lowerName = metricName.toLowerCase();
+            if (lowerName.includes('inbody') || lowerName.includes('fat') || lowerName.includes('%')) {
+              if (numVal < 0 || numVal > 100) {
+                return res.status(400).json({ error: `Nilai persentase/skor untuk '${metricName}' harus berada dalam rentang 0–100` });
+              }
+            }
+            if (lowerName.includes('(1-10)')) {
+              if (numVal < 1 || numVal > 10) {
+                return res.status(400).json({ error: `Skor untuk '${metricName}' harus berada dalam rentang 1–10` });
+              }
+            }
+          }
+        }
+      }
+    }
+
     // Verify athlete belongs to user's team
     const athleteResult = await pool.query(
       "SELECT id FROM athletes WHERE id = $1 AND team_id = $2",
@@ -161,8 +187,11 @@ router.post("/", authorizeRole("medis"), async (req, res) => {
       const { calculateAthleteStatus } = require("../database/queries");
       const client = await pool.connect();
       try {
-        const status = await calculateAthleteStatus(athleteId, client);
-        await client.query("UPDATE athletes SET status = $1 WHERE id = $2", [status, athleteId]);
+        const { status } = await calculateAthleteStatus(athleteId, client);
+        await client.query(
+          "UPDATE athletes SET status = $1, last_assessment_date = (SELECT MAX(date) FROM assessments WHERE athlete_id = $2) WHERE id = $2",
+          [status, athleteId]
+        );
       } finally {
         client.release();
       }
@@ -192,6 +221,106 @@ router.post("/", authorizeRole("medis"), async (req, res) => {
   }
 });
 
+// Bulk import assessments (Medical / Coach / Admin)
+router.post("/bulk-import", authorizeRole("medis", "coach", "admin", "pelatih"), async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const { assessments } = req.body;
+    if (!Array.isArray(assessments) || assessments.length === 0) {
+      return res.status(400).json({ error: "Data impor kosong atau format tidak valid" });
+    }
+
+    const { calculateAthleteStatus } = require("../database/queries");
+    let successCount = 0;
+    let updatedCount = 0;
+    let failedCount = 0;
+    const errors = [];
+
+    await client.query("BEGIN");
+
+    for (let i = 0; i < assessments.length; i++) {
+      const item = assessments[i];
+      const { athleteId, date, weight, notes = "Impor Massal Excel/CSV", metrics } = item;
+
+      if (!athleteId || !date || !metrics) {
+        failedCount++;
+        errors.push({ row: i + 1, error: "Missing athleteId, date, or metrics" });
+        continue;
+      }
+
+      // Check if athlete exists in team
+      const athRes = await client.query("SELECT id FROM athletes WHERE id = $1 AND deleted_at IS NULL", [athleteId]);
+      if (athRes.rows.length === 0) {
+        failedCount++;
+        errors.push({ row: i + 1, error: `Atlet ID ${athleteId} tidak ditemukan` });
+        continue;
+      }
+
+      // Check existing assessment
+      const existRes = await client.query("SELECT id FROM assessments WHERE athlete_id = $1 AND date = $2", [athleteId, date]);
+      const existingId = existRes.rows[0]?.id;
+
+      if (existingId) {
+        for (const [category, categoryMetrics] of Object.entries(metrics)) {
+          for (const [metricName, value] of Object.entries(categoryMetrics)) {
+            await client.query(
+              "DELETE FROM assessment_metrics WHERE assessment_id = $1 AND metric_category = $2 AND metric_name = $3",
+              [existingId, category, metricName]
+            );
+            await client.query(
+              "INSERT INTO assessment_metrics (assessment_id, metric_category, metric_name, value) VALUES ($1, $2, $3, $4)",
+              [existingId, category, metricName, value]
+            );
+          }
+        }
+        updatedCount++;
+      } else {
+        // Create new assessment
+        const insertAssRes = await client.query(
+          "INSERT INTO assessments (athlete_id, user_id, date, weight, notes) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+          [athleteId, req.user.id, date, weight || null, notes]
+        );
+        const newId = insertAssRes.rows[0].id;
+
+        for (const [category, categoryMetrics] of Object.entries(metrics)) {
+          for (const [metricName, value] of Object.entries(categoryMetrics)) {
+            await client.query(
+              "INSERT INTO assessment_metrics (assessment_id, metric_category, metric_name, value) VALUES ($1, $2, $3, $4)",
+              [newId, category, metricName, value]
+            );
+          }
+        }
+        successCount++;
+      }
+
+      // Recalculate status
+      const { status } = await calculateAthleteStatus(athleteId, client);
+      await client.query(
+        "UPDATE athletes SET status = $1, last_assessment_date = (SELECT MAX(date) FROM assessments WHERE athlete_id = $2) WHERE id = $2",
+        [status, athleteId]
+      );
+    }
+
+    await client.query("COMMIT");
+
+    res.json({
+      message: "Proses impor massal selesai",
+      summary: {
+        total: assessments.length,
+        successCount,
+        updatedCount,
+        failedCount,
+        errors
+      }
+    });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    console.error("Bulk import error:", error);
+    res.status(500).json({ error: "Gagal memproses impor massal" });
+  } finally {
+    client.release();
+  }
+});
 
 // Get metric structure
 router.get("/metrics/structure", (req, res) => {

@@ -1,4 +1,6 @@
 require("dotenv").config();
+const path = require("path");
+const fs = require("fs");
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
@@ -8,14 +10,21 @@ const logger = require("./utils/logger");
 
 const app = express();
 
-// Security middleware
-app.use(helmet());
+// Security middleware (CSP disabled to allow React SPA bundling & Vite dynamic styles)
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    crossOriginEmbedderPolicy: false,
+  })
+);
 
-// Rate limiting
+// Rate limiting (Tuned for SPA & React Query high-frequency fetching)
+// Rate limiter umum API
+const { RATE_LIMIT_MAX_REQUESTS, RATE_LIMIT_WINDOW_MS, NODE_ENV } = require('./utils/config');
 const limiter = rateLimit({
-  windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000, // 15 minutes
-  max: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 100, // limit each IP to 100 requests per windowMs
-  message: { error: 'Too many requests from this IP, please try again later.' },
+  windowMs: RATE_LIMIT_WINDOW_MS,
+  max: NODE_ENV === 'development' ? 1000000 : RATE_LIMIT_MAX_REQUESTS,
+  message: { error: 'Terlalu banyak permintaan dari IP ini, silakan coba beberapa saat lagi.' },
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -23,11 +32,11 @@ const limiter = rateLimit({
 // Apply rate limiting to all API routes
 app.use('/api', limiter);
 
-// More strict rate limit for auth endpoints
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 5, // limit each IP to 5 login attempts per windowMs
-  message: { error: 'Too many login attempts, please try again later.' },
+// Pembatasan percobaan login untuk keamanan
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: { error: 'Terlalu banyak percobaan login yang gagal. Silakan coba lagi setelah 15 menit.' },
   skipSuccessfulRequests: true,
 });
 
@@ -39,10 +48,17 @@ const allowedOrigins = process.env.ALLOWED_ORIGINS
 app.use(
   cors({
     origin: function (origin, callback) {
-      // Allow requests with no origin (like mobile apps or curl requests)
+      // Allow requests with no origin (like mobile apps, server-to-server, curl requests, or Vite proxy)
       if (!origin) return callback(null, true);
       
-      if (allowedOrigins.indexOf(origin) !== -1) {
+      const isLocalOrLAN = 
+        origin.includes('localhost') || 
+        origin.includes('127.0.0.1') || 
+        origin.includes('192.168.') || 
+        origin.includes('10.') || 
+        origin.includes('172.');
+
+      if (process.env.NODE_ENV !== 'production' || isLocalOrLAN || allowedOrigins.indexOf(origin) !== -1) {
         callback(null, true);
       } else {
         callback(new Error('Not allowed by CORS'));
@@ -87,9 +103,16 @@ const settingsRoutes = require("./routes/settings");
 const schedulesRoutes = require("./routes/schedules");
 const recycleBinRoutes = require("./routes/recycle-bin");
 const supportRoutes = require("./routes/support");
+const workloadRoutes = require("./routes/workloads");
+const notificationRoutes = require("./routes/notifications");
+const rtpRoutes = require("./routes/rtp");
 
-// Use routes with auth limiter for login/register
-app.use("/api/auth", authLimiter, authRoutes);
+// Rate limit untuk endpoint login & reset
+app.use("/api/auth/login", loginLimiter);
+app.use("/api/auth/register", loginLimiter);
+app.use("/api/auth/verify-recovery-key", loginLimiter);
+app.use("/api/auth/emergency-reset", loginLimiter);
+app.use("/api/auth", authRoutes);
 app.use("/api/athletes", athleteRoutes);
 app.use("/api/assessments", assessmentRoutes);
 app.use("/api/teams", teamRouter);
@@ -103,6 +126,9 @@ app.use("/api/settings", settingsRoutes);
 app.use("/api/schedules", schedulesRoutes);
 app.use("/api/recycle-bin", recycleBinRoutes);
 app.use("/api/support", supportRoutes);
+app.use("/api/workloads", workloadRoutes);
+app.use("/api/notifications", notificationRoutes);
+app.use("/api/rtp", rtpRoutes);
 
 // Health check (no auth required)
 app.get("/api/health", async (req, res) => {
@@ -115,7 +141,24 @@ app.get("/api/health", async (req, res) => {
   });
 });
 
-// 404 handler
+// Serve frontend static assets if present (Docker Unified Container & Production)
+const possibleDistPaths = [
+  path.join(__dirname, '../frontend/dist'),      // Container path (/app/frontend/dist)
+  path.join(__dirname, '../../frontend/dist'),   // Local path (root/frontend/dist)
+];
+const frontendDistPath = possibleDistPaths.find((p) => fs.existsSync(p));
+
+if (frontendDistPath) {
+  logger.info(`✓ Serving static frontend from: ${frontendDistPath}`);
+  app.use(express.static(frontendDistPath));
+
+  // SPA fallback: any non-API route serves index.html for React Router
+  app.get(/^(?!\/api).*/, (req, res) => {
+    res.sendFile(path.join(frontendDistPath, 'index.html'));
+  });
+}
+
+// 404 handler for API routes or missing resources
 app.use((req, res) => {
   res.status(404).json({ error: "Route not found" });
 });
@@ -137,20 +180,32 @@ app.use((err, req, res, next) => {
 
 const PORT = process.env.PORT || 5000;
 
-// Initialize database and start server
-async function startServer() {
-  try {
-    await initializeDatabase();
-    
-    app.listen(PORT, () => {
-      console.log(`\n🚀 Server running on http://localhost:${PORT}`);
-      console.log(`📊 API available at http://localhost:${PORT}/api`);
-      console.log(`🗄️  Database: PostgreSQL (${process.env.DB_NAME || 'athlete_monitoring'})`);
-    });
-  } catch (error) {
-    logger.error('Failed to start server:', error);
-    process.exit(1);
+// Initialize database with retry logic and start server
+async function startServer(maxRetries = 10, delayMs = 3000) {
+  let attempts = 0;
+  while (attempts < maxRetries) {
+    try {
+      attempts++;
+      logger.info(`Connecting to database (attempt ${attempts}/${maxRetries})...`);
+      await initializeDatabase();
+      logger.info('Database initialized successfully.');
+      break;
+    } catch (error) {
+      logger.warn(`Database connection attempt ${attempts} failed: ${error.message}`);
+      if (attempts >= maxRetries) {
+        logger.error('Failed to initialize database after maximum retries:', error);
+        process.exit(1);
+      }
+      logger.info(`Retrying database connection in ${delayMs / 1000}s...`);
+      await new Promise((res) => setTimeout(res, delayMs));
+    }
   }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`\n🚀 Server running on http://0.0.0.0:${PORT}`);
+    console.log(`📊 API available at http://0.0.0.0:${PORT}/api`);
+    console.log(`🗄️  Database: PostgreSQL (${process.env.DB_NAME || 'athlete_monitoring'})`);
+  });
 }
 
 startServer();

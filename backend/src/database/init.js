@@ -60,6 +60,7 @@ async function initializeDatabase() {
         password TEXT NOT NULL,
         role TEXT NOT NULL CHECK(role IN ('medis', 'pelatih', 'admin')),
         requires_password_change BOOLEAN DEFAULT FALSE,
+        theme TEXT DEFAULT 'light',
         deleted_at TIMESTAMP DEFAULT NULL,
         deleted_by INTEGER DEFAULT NULL
       );
@@ -201,6 +202,11 @@ async function initializeDatabase() {
         minutes_played INTEGER DEFAULT 0,
         goals INTEGER DEFAULT 0,
         assists INTEGER DEFAULT 0,
+        shots_on_target INTEGER DEFAULT 0,
+        key_passes INTEGER DEFAULT 0,
+        tackles INTEGER DEFAULT 0,
+        interceptions INTEGER DEFAULT 0,
+        clearances INTEGER DEFAULT 0,
         yellow_cards INTEGER DEFAULT 0,
         red_cards INTEGER DEFAULT 0,
         rating REAL,
@@ -242,14 +248,16 @@ async function initializeDatabase() {
         target TEXT NOT NULL,
         session_type TEXT NOT NULL,
         time_range TEXT NOT NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        deleted_at TIMESTAMP DEFAULT NULL,
+        deleted_by INTEGER DEFAULT NULL
       );
     `);
 
     await client.query(`
       CREATE TABLE IF NOT EXISTS support_tickets (
         id SERIAL PRIMARY KEY,
-        ticket_type TEXT NOT NULL CHECK(ticket_type IN ('password_reset', 'account_creation')),
+        ticket_type TEXT NOT NULL,
         status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'resolved')),
         email TEXT NOT NULL,
         name TEXT NOT NULL,
@@ -270,11 +278,77 @@ async function initializeDatabase() {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS workload_records (
+        id SERIAL PRIMARY KEY,
+        athlete_id INTEGER NOT NULL REFERENCES athletes(id) ON DELETE CASCADE,
+        team_id INTEGER REFERENCES teams(id) ON DELETE CASCADE,
+        date DATE NOT NULL,
+        duration_minutes INTEGER NOT NULL,
+        rpe INTEGER NOT NULL CHECK (rpe >= 1 AND rpe <= 10),
+        workload INTEGER NOT NULL,
+        session_type TEXT NOT NULL,
+        notes TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS notifications (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        team_id INTEGER REFERENCES teams(id) ON DELETE CASCADE,
+        athlete_id INTEGER REFERENCES athletes(id) ON DELETE SET NULL,
+        title VARCHAR(255) NOT NULL,
+        message TEXT NOT NULL,
+        alert_type VARCHAR(50) NOT NULL,
+        priority VARCHAR(20) DEFAULT 'Normal',
+        is_read BOOLEAN DEFAULT FALSE,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS rtp_protocols (
+        id SERIAL PRIMARY KEY,
+        injury_id INTEGER REFERENCES injury_records(id) ON DELETE CASCADE,
+        athlete_id INTEGER REFERENCES athletes(id) ON DELETE CASCADE,
+        current_stage INTEGER DEFAULT 1,
+        status VARCHAR(50) DEFAULT 'In Progress',
+        notes TEXT,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS rtp_milestones (
+        id SERIAL PRIMARY KEY,
+        rtp_protocol_id INTEGER REFERENCES rtp_protocols(id) ON DELETE CASCADE,
+        stage_number INTEGER NOT NULL,
+        stage_name VARCHAR(100) NOT NULL,
+        criteria_description TEXT,
+        medical_signoff BOOLEAN DEFAULT FALSE,
+        medical_signoff_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        medical_signoff_at TIMESTAMP WITH TIME ZONE,
+        notes TEXT,
+        completed_at TIMESTAMP WITH TIME ZONE
+      );
+    `);
     
+    const tablesWithSoftDelete = ['teams', 'users', 'athletes', 'injury_records', 'exercise_library', 'training_programs', 'team_schedules'];
+    for (const tbl of tablesWithSoftDelete) {
+      await client.query(`ALTER TABLE ${tbl} ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP DEFAULT NULL;`);
+      await client.query(`ALTER TABLE ${tbl} ADD COLUMN IF NOT EXISTS deleted_by INTEGER DEFAULT NULL;`);
+    }
+
+    await client.query(`ALTER TABLE workload_records ADD COLUMN IF NOT EXISTS completed BOOLEAN DEFAULT FALSE;`);
+
     logger.info('✓ Database tables created');
     
     // Insert sample data
     await insertSampleData(client);
+    await seedWorkloadsIfEmpty(client);
     
   } catch (error) {
     logger.error('Error initializing database:', error);
@@ -285,91 +359,118 @@ async function initializeDatabase() {
 }
 
 async function insertSampleData(client) {
-  // Check if data already exists
-  const teamCount = await client.query('SELECT COUNT(*) as count FROM teams');
-  if (parseInt(teamCount.rows[0].count) > 0) {
+  // Check if users already exist
+  const userCount = await client.query('SELECT COUNT(*) as count FROM users');
+  if (parseInt(userCount.rows[0].count) > 0) {
     logger.info('✓ Sample data already exists');
     return;
   }
   
-  // Insert team
-  const teamResult = await client.query(
-    'INSERT INTO teams (name) VALUES ($1) RETURNING id',
-    ['Tim Utama']
-  );
-  const teamId = teamResult.rows[0].id;
+  // Get existing team or insert default team
+  let teamId;
+  const existingTeam = await client.query('SELECT id FROM teams WHERE name = $1 LIMIT 1', ['Tim Utama']);
+  if (existingTeam.rows.length > 0) {
+    teamId = existingTeam.rows[0].id;
+  } else {
+    const teamResult = await client.query(
+      'INSERT INTO teams (name) VALUES ($1) RETURNING id',
+      ['Tim Utama']
+    );
+    teamId = teamResult.rows[0].id;
+  }
   
   // Insert users
   const hashedPassword = await bcrypt.hash('password123', 12);
   
+  const medisRes = await client.query(
+    `INSERT INTO users (name, email, password, role) 
+     VALUES ($1, $2, $3, $4) RETURNING id`,
+    ['Dr. Budi', 'medis@test.com', hashedPassword, 'medis']
+  );
+  const medisId = medisRes.rows[0].id;
   await client.query(
-    `INSERT INTO users (name, email, password, role, team_id) 
-     VALUES ($1, $2, $3, $4, $5)`,
-    ['Dr. Budi', 'medis@test.com', hashedPassword, 'medis', teamId]
+    `INSERT INTO user_teams (user_id, team_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+    [medisId, teamId]
+  );
+  
+  const pelatihRes = await client.query(
+    `INSERT INTO users (name, email, password, role) 
+     VALUES ($1, $2, $3, $4) RETURNING id`,
+    ['Coach Andi', 'pelatih@test.com', hashedPassword, 'pelatih']
+  );
+  const pelatihId = pelatihRes.rows[0].id;
+  await client.query(
+    `INSERT INTO user_teams (user_id, team_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+    [pelatihId, teamId]
   );
   
   await client.query(
-    `INSERT INTO users (name, email, password, role, team_id) 
-     VALUES ($1, $2, $3, $4, $5)`,
-    ['Coach Andi', 'pelatih@test.com', hashedPassword, 'pelatih', teamId]
+    `INSERT INTO users (name, email, password, role) 
+     VALUES ($1, $2, $3, $4)`,
+    ['Admin Super', 'admin@test.com', hashedPassword, 'admin']
   );
   
-  await client.query(
-    `INSERT INTO users (name, email, password, role, team_id) 
-     VALUES ($1, $2, $3, $4, $5)`,
-    ['Admin Super', 'admin@test.com', hashedPassword, 'admin', null]
-  );
-  
-  // Insert sample athletes
-  const athletes = [
-    ['Rafi Ahmad', 'Striker', 'Prima', '2025-10-10', '2000-01-01'],
-    ['Dimas Setiawan', 'Midfielder', 'Fit', '2025-10-09', '2001-02-02'],
-    ['Yoga Pratama', 'Defender', 'Fit', '2025-10-08', '2000-05-05'],
-    ['Eko Saputra', 'Goalkeeper', 'Fit', '2025-10-10', '1999-12-12'],
-  ];
-  
-  for (const athlete of athletes) {
-    await client.query(
-      `INSERT INTO athletes (team_id, name, position, status, last_assessment_date, date_of_birth) 
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [teamId, ...athlete]
-    );
+  // Insert sample athletes if not exists
+  const athleteCount = await client.query('SELECT COUNT(*) as count FROM athletes WHERE team_id = $1', [teamId]);
+  if (parseInt(athleteCount.rows[0].count) === 0) {
+    const athletes = [
+      ['Rafi Ahmad', 'Striker', 'Prima', '2025-10-10', '2000-01-01'],
+      ['Dimas Setiawan', 'Midfielder', 'Fit', '2025-10-09', '2001-02-02'],
+      ['Yoga Pratama', 'Defender', 'Fit', '2025-10-08', '2000-05-05'],
+      ['Eko Saputra', 'Goalkeeper', 'Fit', '2025-10-10', '1999-12-12'],
+    ];
+    
+    for (const athlete of athletes) {
+      await client.query(
+        `INSERT INTO athletes (team_id, name, position, status, last_assessment_date, date_of_birth) 
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (name, team_id) DO NOTHING`,
+        [teamId, ...athlete]
+      );
+    }
   }
   
-  // Insert sample exercises
-  const exercises = [
-    ['Sprint 100m', 'Cardio', 'Kecepatan', 'Latihan sprint jarak pendek'],
-    ['Squat', 'Strength', 'Kekuatan Kaki', 'Latihan kekuatan otot kaki'],
-    ['Plank', 'Core', 'Keseimbangan', 'Latihan stabilitas core'],
-    ['Yoga Stretch', 'Flexibility', 'Fleksibilitas', 'Latihan peregangan'],
-  ];
-  
-  for (const exercise of exercises) {
-    await client.query(
-      `INSERT INTO exercise_library (name, type, focus_area, description) 
-       VALUES ($1, $2, $3, $4)`,
-      exercise
-    );
+  // Insert sample exercises if empty
+  const exCount = await client.query('SELECT COUNT(*) as count FROM exercise_library');
+  if (parseInt(exCount.rows[0].count) === 0) {
+    const exercises = [
+      ['Sprint 100m', 'Cardio', 'Kecepatan', 'Latihan sprint jarak pendek'],
+      ['Squat', 'Strength', 'Kekuatan Kaki', 'Latihan kekuatan otot kaki'],
+      ['Plank', 'Core', 'Keseimbangan', 'Latihan stabilitas core'],
+      ['Yoga Stretch', 'Flexibility', 'Fleksibilitas', 'Latihan peregangan'],
+    ];
+    
+    for (const exercise of exercises) {
+      await client.query(
+        `INSERT INTO exercise_library (name, type, focus_area, description) 
+         VALUES ($1, $2, $3, $4)`,
+        exercise
+      );
+    }
   }
   
   // Insert default criteria weights
-  const positions = ['Striker', 'Midfielder', 'Defender', 'Goalkeeper'];
-  const criteria = [
-    ['Kecepatan', 0.25],
-    ['Kekuatan', 0.2],
-    ['Daya Tahan', 0.2],
-    ['Fleksibilitas', 0.15],
-    ['Keseimbangan', 0.1],
-    ['Kelincahan', 0.1],
-  ];
-  
-  for (const position of positions) {
-    for (const [name, weight] of criteria) {
-      await client.query(
-        `INSERT INTO criteria_weights (position, criteria_name, weight) 
-         VALUES ($1, $2, $3)`,
-        [position, name, weight]
-      );
+  const critCount = await client.query('SELECT COUNT(*) as count FROM criteria_weights');
+  if (parseInt(critCount.rows[0].count) === 0) {
+    const positions = ['Striker', 'Midfielder', 'Defender', 'Goalkeeper'];
+    const criteria = [
+      ['Kecepatan', 0.25],
+      ['Kekuatan', 0.2],
+      ['Daya Tahan', 0.2],
+      ['Fleksibilitas', 0.15],
+      ['Keseimbangan', 0.1],
+      ['Kelincahan', 0.1],
+    ];
+    
+    for (const position of positions) {
+      for (const [name, weight] of criteria) {
+        await client.query(
+          `INSERT INTO criteria_weights (position, criteria_name, weight) 
+           VALUES ($1, $2, $3)
+           ON CONFLICT (position, criteria_name) DO NOTHING`,
+          [position, name, weight]
+        );
+      }
     }
   }
 
@@ -377,6 +478,7 @@ async function insertSampleData(client) {
   await client.query(`
     INSERT INTO team_settings (team_id, threshold_prima, threshold_underperform)
     VALUES ($1, 85, 70)
+    ON CONFLICT (team_id) DO NOTHING
   `, [teamId]);
 
   // Insert default team standards (example)
@@ -392,6 +494,7 @@ async function insertSampleData(client) {
     await client.query(`
       INSERT INTO team_standards (team_id, position, metric_name, standard_value)
       VALUES ($1, $2, $3, $4)
+      ON CONFLICT (team_id, position, metric_name) DO NOTHING
     `, [teamId, ...std]);
   }
   
@@ -400,6 +503,62 @@ async function insertSampleData(client) {
   logger.info('Admin - Email: admin@test.com, Password: password123');
   logger.info('Medis - Email: medis@test.com, Password: password123');
   logger.info('Pelatih - Email: pelatih@test.com, Password: password123');
+}
+
+async function seedWorkloadsIfEmpty(client) {
+  try {
+    const countRes = await client.query('SELECT COUNT(*) as count FROM workload_records');
+    if (parseInt(countRes.rows[0].count) > 0) return;
+
+    const athletesRes = await client.query('SELECT id, team_id, name FROM athletes LIMIT 10');
+    if (athletesRes.rows.length === 0) return;
+
+    const today = new Date();
+    // Generate 28 days of realistic workload for athletes
+    for (const ath of athletesRes.rows) {
+      // Let's give Rafi Ahmad a high Acute load so he shows up in Danger Zone (> 1.5) for illustration!
+      const isDangerAthlete = ath.name.includes('Rafi');
+      const isOverreaching = ath.name.includes('Dimas');
+
+      for (let i = 28; i >= 0; i--) {
+        const d = new Date(today);
+        d.setDate(d.getDate() - i);
+        const dateStr = d.toISOString().split('T')[0];
+        
+        let duration = 90;
+        let rpe = 6; // base load 540
+
+        if (i <= 7) {
+          // Acute period (last 7 days)
+          if (isDangerAthlete) {
+            duration = 120; rpe = 9; // load 1080 -> acute will be much higher than chronic!
+          } else if (isOverreaching) {
+            duration = 100; rpe = 8; // load 800
+          } else {
+            duration = 80; rpe = 6; // load 480
+          }
+        } else {
+          // Chronic period earlier days
+          if (isDangerAthlete) {
+            duration = 70; rpe = 6; // load 420
+          } else if (isOverreaching) {
+            duration = 80; rpe = 6; // load 480
+          } else {
+            duration = 80; rpe = 6; // load 480
+          }
+        }
+
+        const workload = duration * rpe;
+        await client.query(`
+          INSERT INTO workload_records (athlete_id, team_id, date, duration_minutes, rpe, workload, session_type, notes)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        `, [ath.id, ath.team_id, dateStr, duration, rpe, workload, 'Latihan Fisik', 'Log otomatis sistem']);
+      }
+    }
+    logger.info('✓ Sample ACWR workload records seeded');
+  } catch (err) {
+    logger.warn('Could not seed workload records:', err.message);
+  }
 }
 
 module.exports = { pool, testConnection, initializeDatabase };

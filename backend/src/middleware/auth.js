@@ -58,8 +58,37 @@ function authorizeRole(...allowedRoles) {
   };
 }
 
+// Strict Medical RBAC & Audit Middleware for Medical Privacy (HIPAA/GDPR readiness)
+function authorizeMedicalAccess() {
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
+
+    if (req.user.role !== "medis" && req.user.role !== "admin") {
+      logger.warn(`SECURITY ALERT: Unauthorized medical record access attempt by user ${req.user.email} (role: ${req.user.role}) on endpoint ${req.originalUrl}`);
+      return res.status(403).json({
+        error: "Access denied. Sensitive medical data is restricted strictly to Medical staff and Systems Admin.",
+      });
+    }
+
+    // Audit log for medical data access
+    logger.info("MEDICAL_AUDIT_LOG", {
+      userId: req.user.id,
+      userRole: req.user.role,
+      userEmail: req.user.email,
+      action: req.method,
+      endpoint: req.originalUrl,
+      timestamp: new Date().toISOString()
+    });
+
+    next();
+  };
+}
+
 module.exports = {
   authenticateToken,
   authorizeRole,
+  authorizeMedicalAccess,
   JWT_SECRET,
 };

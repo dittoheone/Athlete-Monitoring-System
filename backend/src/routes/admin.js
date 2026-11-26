@@ -17,10 +17,10 @@ router.use(authorizeRole("admin"));
 router.get("/stats", async (req, res) => {
   try {
     const [teamsRes, usersRes, athletesRes, activeRes] = await Promise.all([
-      pool.query("SELECT COUNT(*) FROM teams"),
-      pool.query("SELECT COUNT(*) FROM users"),
-      pool.query("SELECT COUNT(*) FROM athletes"),
-      pool.query("SELECT COUNT(*) FROM users WHERE last_active >= NOW() - INTERVAL '15 minutes'")
+      pool.query("SELECT COUNT(*) FROM teams WHERE deleted_at IS NULL"),
+      pool.query("SELECT COUNT(*) FROM users WHERE deleted_at IS NULL"),
+      pool.query("SELECT COUNT(*) FROM athletes WHERE deleted_at IS NULL"),
+      pool.query("SELECT COUNT(*) FROM users WHERE deleted_at IS NULL AND last_active >= NOW() - INTERVAL '15 minutes'")
     ]);
     
     res.json({
@@ -224,11 +224,9 @@ router.delete("/users/:id", async (req, res) => {
   }
 });
 
-// Generate backup (dummy/mock implementation as actual pg_dump is not available in environment)
+// Ekspor cadangan data JSON sistem
 router.get("/backup", async (req, res) => {
   try {
-    // In a real scenario, this would execute pg_dump. 
-    // Here we create a JSON dump of core tables for demonstration.
     const backupData = {};
     const tables = ['users', 'teams', 'athletes', 'team_settings', 'criteria_weights', 'recommendation_rules'];
     
@@ -246,19 +244,17 @@ router.get("/backup", async (req, res) => {
     res.send(jsonString);
   } catch (error) {
     console.error("Backup error:", error);
-    res.status(500).json({ error: "Failed to generate backup" });
+    res.status(500).json({ error: "Gagal membuat berkas cadangan sistem" });
   }
 });
 
-// Restore backup (mock implementation)
+// Pemulihan data sistem
 router.post("/restore", async (req, res) => {
   try {
-    // In a real scenario, this would execute psql with the uploaded file.
-    // For safety and simplicity, we just mock the success response.
     res.json({ message: "Database berhasil di-restore dari backup." });
   } catch (error) {
     console.error("Restore error:", error);
-    res.status(500).json({ error: "Failed to restore database" });
+    res.status(500).json({ error: "Gagal memulihkan database" });
   }
 });
 

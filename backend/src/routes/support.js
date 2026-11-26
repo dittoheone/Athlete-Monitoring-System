@@ -15,7 +15,7 @@ router.post("/", async (req, res) => {
       return res.status(400).json({ error: "Missing required fields" });
     }
 
-    if (!['password_reset', 'account_creation'].includes(ticket_type)) {
+    if (!ticket_type) {
       return res.status(400).json({ error: "Invalid ticket type" });
     }
 
@@ -71,8 +71,10 @@ router.put("/:id/resolve", async (req, res) => {
     const ticket = ticketResult.rows[0];
 
     let tempPassword = null;
+    let actionLabel = "Ditandai Selesai";
 
     if (ticket.ticket_type === 'password_reset' && action === 'reset_password') {
+      actionLabel = "Kata Sandi Direset";
       // Find the user by email
       const userResult = await pool.query("SELECT id FROM users WHERE email = $1", [ticket.email]);
       if (userResult.rows.length === 0) {
@@ -88,15 +90,27 @@ router.put("/:id/resolve", async (req, res) => {
         "UPDATE users SET password = $1, requires_password_change = TRUE WHERE id = $2",
         [hashedPassword, userId]
       );
+    } else if (action === 'process_account') {
+      actionLabel = "Pembuatan Akun Diproses";
     }
 
+    const currentDetails = typeof ticket.details === 'object' && ticket.details !== null ? ticket.details : {};
+    const updatedDetails = {
+      ...currentDetails,
+      resolved_action: action || 'resolved',
+      resolved_action_label: actionLabel,
+      resolution_notes: req.body.resolution_notes || null,
+      resolved_by: req.user.name || 'Administrator',
+      resolved_by_email: req.user.email
+    };
+
     await pool.query(
-      "UPDATE support_tickets SET status = 'resolved', resolved_at = NOW() WHERE id = $1",
-      [ticketId]
+      "UPDATE support_tickets SET status = 'resolved', resolved_at = NOW(), details = $1 WHERE id = $2",
+      [updatedDetails, ticketId]
     );
 
     if (req.user && req.user.id) {
-      await logActivity(req.user.id, `Memproses tiket dukungan (ID: ${ticketId})`, "Dukungan", "Berhasil", req.ip);
+      await logActivity(req.user.id, `Memproses tiket dukungan (ID: ${ticketId}) - ${actionLabel}`, "Dukungan", "Berhasil", req.ip);
     }
 
     res.json({ message: "Ticket resolved successfully", tempPassword });

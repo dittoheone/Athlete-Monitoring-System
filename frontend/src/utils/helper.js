@@ -6,25 +6,25 @@
 export const STATUS_COLORS = {
   Prima: {
     bg: "bg-green-100",
-    text: "text-green-800",
+    text: "text-green-800 dark:text-green-300",
     border: "border-green-200",
     hex: "#10b981",
   },
   Fit: {
     bg: "bg-blue-100",
-    text: "text-blue-800",
+    text: "text-blue-800 dark:text-blue-300",
     border: "border-blue-200",
     hex: "#3b82f6",
   },
   Pemulihan: {
     bg: "bg-yellow-100",
-    text: "text-yellow-800",
+    text: "text-yellow-800 dark:text-yellow-300",
     border: "border-yellow-200",
     hex: "#f59e0b",
   },
   Rehabilitasi: {
     bg: "bg-red-100",
-    text: "text-red-800",
+    text: "text-red-800 dark:text-red-300",
     border: "border-red-200",
     hex: "#ef4444",
   },
@@ -94,7 +94,7 @@ export function daysSinceAssessment(lastAssessmentDate) {
  */
 export function getStatusColor(status) {
   const colors = STATUS_COLORS[status];
-  if (!colors) return "bg-gray-100 text-gray-800 border-gray-200";
+  if (!colors) return "bg-gray-100 dark:bg-slate-700 text-gray-800 dark:text-gray-200 border-gray-200 dark:border-slate-600";
 
   return `${colors.bg} ${colors.text} ${colors.border}`;
 }
@@ -138,10 +138,10 @@ export function calculateOverallScore(metrics, maxValue = 10) {
  * @returns {string} Color class
  */
 export function getMetricColor(value) {
-  if (value >= 8) return "text-green-600";
-  if (value >= 6) return "text-blue-600";
-  if (value >= 4) return "text-yellow-600";
-  return "text-red-600";
+  if (value >= 8) return "text-green-600 dark:text-green-400";
+  if (value >= 6) return "text-blue-600 dark:text-blue-400";
+  if (value >= 4) return "text-yellow-600 dark:text-yellow-400";
+  return "text-red-600 dark:text-red-400";
 }
 
 /**
@@ -185,21 +185,21 @@ export function getTrend(change) {
   if (change > 0) {
     return {
       direction: "up",
-      color: "text-green-600",
+      color: "text-green-600 dark:text-green-400",
       icon: "↑",
       label: `+${change.toFixed(1)}%`,
     };
   } else if (change < 0) {
     return {
       direction: "down",
-      color: "text-red-600",
+      color: "text-red-600 dark:text-red-400",
       icon: "↓",
       label: `${change.toFixed(1)}%`,
     };
   }
   return {
     direction: "neutral",
-    color: "text-gray-600",
+    color: "text-gray-600 dark:text-gray-200",
     icon: "→",
     label: "0%",
   };
@@ -250,28 +250,28 @@ export function checkSleepAdequacy(hours) {
     return {
       adequate: true,
       level: "optimal",
-      color: "text-green-600",
+      color: "text-green-600 dark:text-green-400",
       message: "Sleep duration is optimal",
     };
   } else if (hours >= 6 && hours < 7) {
     return {
       adequate: false,
       level: "insufficient",
-      color: "text-yellow-600",
+      color: "text-yellow-600 dark:text-yellow-400",
       message: "Sleep duration is slightly below recommended",
     };
   } else if (hours < 6) {
     return {
       adequate: false,
       level: "poor",
-      color: "text-red-600",
+      color: "text-red-600 dark:text-red-400",
       message: "Sleep duration is significantly below recommended",
     };
   } else {
     return {
       adequate: false,
       level: "excessive",
-      color: "text-yellow-600",
+      color: "text-yellow-600 dark:text-yellow-400",
       message: "Sleep duration is above recommended",
     };
   }
@@ -294,28 +294,28 @@ export function assessReadiness(physicalMetrics, mentalMetrics, sleepMetrics) {
   if (overall >= 80) {
     return {
       level: "High",
-      color: "text-green-600",
+      color: "text-green-600 dark:text-green-400",
       bgColor: "bg-green-50",
       message: "Athlete is in excellent condition",
     };
   } else if (overall >= 60) {
     return {
       level: "Moderate",
-      color: "text-blue-600",
+      color: "text-blue-600 dark:text-blue-400",
       bgColor: "bg-blue-50",
       message: "Athlete is in good condition",
     };
   } else if (overall >= 40) {
     return {
       level: "Low",
-      color: "text-yellow-600",
+      color: "text-yellow-600 dark:text-yellow-400",
       bgColor: "bg-yellow-50",
       message: "Athlete needs attention",
     };
   } else {
     return {
       level: "Critical",
-      color: "text-red-600",
+      color: "text-red-600 dark:text-red-400",
       bgColor: "bg-red-50",
       message: "Immediate intervention recommended",
     };

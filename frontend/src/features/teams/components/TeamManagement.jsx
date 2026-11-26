@@ -61,7 +61,7 @@ export default function TeamManagement() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <h2 className="text-2xl font-bold text-gray-900">Manajemen Tim</h2>
+        <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Manajemen Tim</h2>
         <button
           onClick={() => setIsAddingModalOpen(true)}
           className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 flex items-center gap-2 font-semibold transition-colors"
@@ -72,8 +72,8 @@ export default function TeamManagement() {
       </div>
 
 
-      <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
-        <div className="p-4 border-b border-gray-100 flex items-center">
+      <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border overflow-hidden">
+        <div className="p-4 border-b border-gray-100 dark:border-slate-700 flex items-center">
           <div className="relative max-w-sm w-full">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
             <input
@@ -81,25 +81,25 @@ export default function TeamManagement() {
               placeholder="Cari tim..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+              className="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:bg-slate-900 dark:border-slate-600 dark:text-white truncate"
             />
           </div>
         </div>
         <table className="w-full text-left">
-          <thead className="bg-gray-50 border-b">
+          <thead className="bg-gray-50 dark:bg-slate-900 border-b dark:border-slate-700">
             <tr>
-              <th className="px-6 py-4 text-sm font-medium text-gray-500">Nama Tim</th>
-              <th className="px-6 py-4 text-sm font-medium text-gray-500">Aksi</th>
+              <th className="px-6 py-4 text-sm font-medium text-gray-500 dark:text-gray-200">Nama Tim</th>
+              <th className="px-6 py-4 text-sm font-medium text-gray-500 dark:text-gray-200">Aksi</th>
             </tr>
           </thead>
           <tbody className="divide-y">
             {filteredTeams.map((team) => (
-              <tr key={team.id} className="hover:bg-gray-50">
+              <tr key={team.id} className="hover:bg-gray-50 dark:bg-slate-900">
                 <td className="px-6 py-4">{team.name}</td>
                 <td className="px-6 py-4">
                   <button
                     onClick={() => handleDeleteTeam(team.id)}
-                    className="text-red-500 hover:text-red-700"
+                    className="text-red-500 dark:text-red-400 hover:text-red-700 dark:text-red-400"
                   >
                     <Trash2 className="w-5 h-5" />
                   </button>
@@ -108,7 +108,7 @@ export default function TeamManagement() {
             ))}
             {filteredTeams.length === 0 && (
               <tr>
-                <td colSpan="2" className="px-6 py-8 text-center text-gray-500">
+                <td colSpan="2" className="px-6 py-8 text-center text-gray-500 dark:text-gray-200">
                   Tidak ada tim yang cocok dengan pencarian.
                 </td>
               </tr>
@@ -119,26 +119,26 @@ export default function TeamManagement() {
 
       {/* Add Team Modal */}
       {isAddingModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
-            <h3 className="text-lg font-bold text-gray-900 mb-4">Tambah Tim Baru</h3>
+        <div className="fixed inset-0 w-screen h-screen z-50 flex items-center justify-center p-4 bg-gray-900/50 backdrop-blur-sm">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl max-w-md w-full p-6">
+            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Tambah Tim Baru</h3>
             <form onSubmit={handleCreateTeam} className="space-y-4">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1">Nama Tim</label>
+                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-200 mb-1">Nama Tim</label>
                 <input
                   type="text"
                   placeholder="e.g., Persija Jakarta"
                   value={newTeamName}
                   onChange={(e) => setNewTeamName(e.target.value)}
-                  className="w-full rounded-lg border border-gray-300 px-4 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-shadow"
+                  className="w-full rounded-lg border border-gray-300 px-4 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-shadow dark:bg-slate-900 dark:border-slate-600 dark:text-white truncate"
                   required
                 />
               </div>
-              <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
+              <div className="flex justify-end gap-3 pt-4 border-t border-gray-100 dark:border-slate-700">
                 <button
                   type="button"
                   onClick={() => setIsAddingModalOpen(false)}
-                  className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-xl font-semibold transition-colors"
+                  className="px-4 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:bg-slate-700 rounded-xl font-semibold transition-colors"
                 >
                   Batal
                 </button>

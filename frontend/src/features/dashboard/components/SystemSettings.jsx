@@ -112,8 +112,8 @@ export default function SystemSettings() {
     return (
       <div className="space-y-6">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="bg-white h-96 rounded-2xl animate-pulse border border-gray-100"></div>
-          <div className="bg-white h-96 rounded-2xl animate-pulse border border-gray-100"></div>
+          <div className="bg-white dark:bg-slate-800 h-96 rounded-2xl animate-pulse border border-gray-100 dark:border-slate-700"></div>
+          <div className="bg-white dark:bg-slate-800 h-96 rounded-2xl animate-pulse border border-gray-100 dark:border-slate-700"></div>
         </div>
       </div>
     );
@@ -122,28 +122,28 @@ export default function SystemSettings() {
   return (
     <div className="max-w-7xl mx-auto font-sans space-y-6">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Pengaturan Sistem</h1>
-        <p className="text-sm text-gray-500 mt-1">Konfigurasi database, keamanan, dan manajemen tim.</p>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Pengaturan Sistem</h1>
+        <p className="text-sm text-gray-500 dark:text-gray-200 mt-1">Konfigurasi database, keamanan, dan manajemen tim.</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         
         {/* Konfigurasi Sistem */}
         <div className="space-y-6">
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 flex flex-col">
-            <div className="p-6 border-b border-gray-100">
-              <h3 className="text-sm font-bold text-gray-900 flex items-center">
-                <Database className="w-4 h-4 mr-2 text-blue-600" />
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 flex flex-col">
+            <div className="p-6 border-b border-gray-100 dark:border-slate-700">
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center">
+                <Database className="w-4 h-4 mr-2 text-blue-600 dark:text-blue-400" />
                 Konfigurasi Database
               </h3>
             </div>
             <div className="p-6 space-y-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-bold text-gray-900">Status Koneksi</p>
-                  <p className="text-xs text-gray-500">Koneksi Database Primary</p>
+                  <p className="text-sm font-bold text-gray-900 dark:text-white">Status Koneksi</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-200">Koneksi Database Primary</p>
                 </div>
-                <span className="inline-flex items-center px-2 py-1 bg-green-50 text-green-700 text-[10px] font-bold rounded-full uppercase tracking-wider">
+                <span className="inline-flex items-center px-2 py-1 bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-[10px] font-bold rounded-full uppercase tracking-wider">
                   <span className="w-1.5 h-1.5 bg-green-500 rounded-full mr-1.5"></span>
                   Terhubung
                 </span>
@@ -152,9 +152,9 @@ export default function SystemSettings() {
                 <button 
                   onClick={handleBackup}
                   disabled={isBackingUp}
-                  className="flex-1 py-2.5 bg-gray-50 border border-gray-200 text-gray-700 rounded-lg hover:bg-gray-100 transition-colors text-sm font-bold shadow-sm flex items-center justify-center disabled:opacity-50"
+                  className="flex-1 py-2.5 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-slate-600 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-100 dark:bg-slate-700 transition-colors text-sm font-bold shadow-sm flex items-center justify-center disabled:opacity-50"
                 >
-                  <HardDrive className="w-4 h-4 mr-2 text-blue-600" />
+                  <HardDrive className="w-4 h-4 mr-2 text-blue-600 dark:text-blue-400" />
                   {isBackingUp ? "Memproses..." : "Unduh Backup"}
                 </button>
                 <input 
@@ -162,40 +162,40 @@ export default function SystemSettings() {
                   accept=".json" 
                   ref={fileInputRef} 
                   onChange={handleFileChange} 
-                  className="hidden" 
+                  className="hidden truncate" 
                 />
                 <button 
                   onClick={handleRestoreClick}
                   disabled={isRestoring}
-                  className="flex-1 py-2.5 bg-blue-50 border border-blue-100 text-blue-700 rounded-lg hover:bg-blue-100 transition-colors text-sm font-bold shadow-sm flex items-center justify-center disabled:opacity-50"
+                  className="flex-1 py-2.5 bg-blue-50 dark:bg-blue-900/30 border border-blue-100 text-blue-700 dark:text-blue-400 rounded-lg hover:bg-blue-100 dark:bg-blue-900/30 transition-colors text-sm font-bold shadow-sm flex items-center justify-center disabled:opacity-50"
                 >
-                  <UploadCloud className="w-4 h-4 mr-2 text-blue-600" />
+                  <UploadCloud className="w-4 h-4 mr-2 text-blue-600 dark:text-blue-400" />
                   {isRestoring ? "Memulihkan..." : "Restore Data"}
                 </button>
               </div>
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 flex flex-col">
-            <div className="p-6 border-b border-gray-100">
-              <h3 className="text-sm font-bold text-gray-900 flex items-center">
-                <Shield className="w-4 h-4 mr-2 text-indigo-600" />
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 flex flex-col">
+            <div className="p-6 border-b border-gray-100 dark:border-slate-700">
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center">
+                <Shield className="w-4 h-4 mr-2 text-indigo-600 dark:text-indigo-400" />
                 Keamanan Sistem
               </h3>
             </div>
             <div className="p-6 space-y-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-bold text-gray-900">Sesi Aktif</p>
-                  <p className="text-xs text-gray-500">Pengguna yang login dalam 15 menit terakhir</p>
+                  <p className="text-sm font-bold text-gray-900 dark:text-white">Sesi Aktif</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-200">Pengguna yang login dalam 15 menit terakhir</p>
                 </div>
-                <p className="text-sm font-semibold text-indigo-700 bg-indigo-50 px-3 py-1 rounded-md border border-indigo-100">
+                <p className="text-sm font-semibold text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 px-3 py-1 rounded-md border border-indigo-100">
                   {stats?.activeSessions || 0} Pengguna
                 </p>
               </div>
               <div className="pt-2">
                 <button 
-                  className="w-full py-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition-colors text-sm font-bold shadow-sm flex items-center justify-center"
+                  className="w-full py-2 bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-lg hover:bg-red-100 dark:bg-red-900/30 transition-colors text-sm font-bold shadow-sm flex items-center justify-center"
                 >
                   <Lock className="w-4 h-4 mr-2" />
                   Paksa Keluar Semua Sesi (Maintanance)
@@ -206,16 +206,16 @@ export default function SystemSettings() {
         </div>
 
         {/* Manajemen Tim */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 flex flex-col h-full">
-          <div className="p-6 border-b border-gray-100 flex justify-between items-center">
-            <h3 className="text-sm font-bold text-gray-900 flex items-center">
-              <Users className="w-4 h-4 mr-2 text-green-600" />
+        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 flex flex-col h-full">
+          <div className="p-6 border-b border-gray-100 dark:border-slate-700 flex justify-between items-center">
+            <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center">
+              <Users className="w-4 h-4 mr-2 text-green-600 dark:text-green-400" />
               Pengaturan Tim
             </h3>
             {!isAddingTeam && (
               <button 
                 onClick={() => setIsAddingTeam(true)}
-                className="text-green-600 hover:text-green-700 text-sm font-bold flex items-center bg-green-50 px-3 py-1.5 rounded-lg transition-colors"
+                className="text-green-600 dark:text-green-400 hover:text-green-700 dark:text-green-400 text-sm font-bold flex items-center bg-green-50 dark:bg-green-900/30 px-3 py-1.5 rounded-lg transition-colors"
               >
                 <Plus className="w-4 h-4 mr-1" /> Tambah Tim
               </button>
@@ -223,43 +223,63 @@ export default function SystemSettings() {
           </div>
           
           <div className="p-6 space-y-4 flex-1">
+            {/* Add Team Modal */}
             {isAddingTeam && (
-              <form onSubmit={handleCreateTeam} className="bg-gray-50 p-4 rounded-xl border border-gray-200 shadow-inner mb-4">
-                <div className="flex items-center justify-between mb-3">
-                  <h4 className="text-xs font-bold text-gray-900">Tambah Tim Baru</h4>
-                  <button type="button" onClick={() => setIsAddingTeam(false)} className="text-xs font-bold text-gray-500 hover:text-gray-700">Tutup</button>
+              <div className="fixed inset-0 w-screen h-screen z-50 flex items-center justify-center p-4 bg-gray-900/50 backdrop-blur-sm">
+                <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl max-w-md w-full overflow-hidden animate-in fade-in zoom-in duration-200">
+                  <div className="p-6 border-b border-gray-100 dark:border-slate-700 flex justify-between items-center bg-gray-50 dark:bg-gray-900/50 dark:bg-slate-900/50">
+                    <h3 className="text-lg font-bold text-gray-900 dark:text-white">Tambah Tim Baru</h3>
+                  </div>
+                  <div className="p-6">
+                    <form id="team-form" onSubmit={handleCreateTeam} className="space-y-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-gray-700 dark:text-gray-200 mb-1">Nama Tim</label>
+                        <input
+                          type="text"
+                          value={newTeamName}
+                          onChange={(e) => setNewTeamName(e.target.value)}
+                          placeholder="Contoh: Tim U-20"
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-green-500 dark:bg-slate-900 dark:border-slate-600 dark:text-white truncate"
+                          required
+                        />
+                      </div>
+                    </form>
+                  </div>
+                  <div className="px-6 py-4 border-t border-gray-100 dark:border-slate-700 flex justify-end space-x-3 bg-gray-50 dark:bg-gray-900/50 dark:bg-slate-900/50">
+                    <button
+                      type="button"
+                      onClick={() => setIsAddingTeam(false)}
+                      className="px-5 py-2 text-sm font-bold text-gray-700 dark:text-gray-200 bg-gray-100 dark:bg-slate-700 rounded-lg hover:bg-gray-200 dark:bg-slate-600 transition-colors"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="submit"
+                      form="team-form"
+                      className="px-5 py-2 text-sm font-bold text-white bg-green-600 rounded-lg hover:bg-green-700 transition-colors"
+                    >
+                      Simpan Tim
+                    </button>
+                  </div>
                 </div>
-                <div className="flex space-x-2">
-                  <input
-                    type="text"
-                    value={newTeamName}
-                    onChange={(e) => setNewTeamName(e.target.value)}
-                    placeholder="Nama Tim (e.g. Tim U-20)"
-                    className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-green-500"
-                    required
-                  />
-                  <button type="submit" className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm font-bold transition-colors">
-                    Simpan
-                  </button>
-                </div>
-              </form>
+              </div>
             )}
 
             <div className="space-y-3">
               {teams.length === 0 ? (
-                <div className="text-center py-8 text-gray-500 text-sm font-medium bg-gray-50 rounded-xl border border-dashed border-gray-200">
+                <div className="text-center py-8 text-gray-500 dark:text-gray-200 text-sm font-medium bg-gray-50 dark:bg-slate-900 rounded-xl border border-dashed border-gray-200 dark:border-slate-600">
                   Belum ada tim yang ditambahkan.
                 </div>
               ) : (
                 teams.map((team) => (
-                  <div key={team.id} className="flex items-center justify-between p-4 bg-white border border-gray-200 rounded-xl hover:border-green-500 transition-colors shadow-sm">
+                  <div key={team.id} className="flex items-center justify-between p-4 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded-xl hover:border-green-500 transition-colors shadow-sm">
                     <div className="flex items-center">
-                      <div className="w-10 h-10 bg-green-50 rounded-lg flex items-center justify-center mr-4 border border-green-100">
-                        <Users className="w-5 h-5 text-green-600" />
+                      <div className="w-10 h-10 bg-green-50 dark:bg-green-900/30 rounded-lg flex items-center justify-center mr-4 border border-green-100">
+                        <Users className="w-5 h-5 text-green-600 dark:text-green-400" />
                       </div>
                       <div>
-                        <h4 className="font-bold text-gray-900">{team.name}</h4>
-                        <p className="text-[10px] text-gray-500 font-bold uppercase tracking-wider mt-0.5">ID: {team.id}</p>
+                        <h4 className="font-bold text-gray-900 dark:text-white">{team.name}</h4>
+                        <p className="text-[10px] text-gray-500 dark:text-gray-200 font-bold uppercase tracking-wider mt-0.5">ID: {team.id}</p>
                       </div>
                     </div>
                     <div className="text-gray-400">

@@ -138,9 +138,9 @@ const createAssessment = async (athleteId, userId, date, weight, notes, metrics)
     const { status } = await calculateAthleteStatus(athleteId, client);
     await client.query(`
       UPDATE athletes 
-      SET last_assessment_date = $1, status = $2
-      WHERE id = $3
-    `, [date, status, athleteId]);
+      SET last_assessment_date = (SELECT MAX(date) FROM assessments WHERE athlete_id = $1), status = $2
+      WHERE id = $1
+    `, [athleteId, status]);
 
     await client.query('COMMIT');
     return assessmentId;
@@ -388,32 +388,37 @@ const getTeamOverview = async (teamId) => {
       SELECT 
         id, name, position, status, last_assessment_date
       FROM athletes
-      WHERE team_id = $1
+      WHERE team_id = $1 AND deleted_at IS NULL
       ORDER BY name
     `,
     [teamId]
   );
   
   const athletes = result.rows;
-  for (let i = 0; i < athletes.length; i++) {
-    const { spkScore, fisikScore, mentalScore, tidurDurasi } = await calculateAthleteStatus(athletes[i].id, pool);
-    athletes[i].spkScore = parseFloat((spkScore || 0).toFixed(1));
-    athletes[i].fisikScore = parseFloat((fisikScore || 0).toFixed(1));
-    athletes[i].mentalScore = parseFloat((mentalScore || 0).toFixed(1));
-    athletes[i].tidurDurasi = parseFloat((tidurDurasi || 0).toFixed(1));
-  }
+  
+  // Run all athlete calculations concurrently to massively improve dashboard load times
+  await Promise.all(athletes.map(async (athlete) => {
+    const { spkScore, fisikScore, mentalScore, tidurDurasi } = await calculateAthleteStatus(athlete.id, pool);
+    athlete.spkScore = parseFloat((spkScore || 0).toFixed(1));
+    athlete.fisikScore = parseFloat((fisikScore || 0).toFixed(1));
+    athlete.mentalScore = parseFloat((mentalScore || 0).toFixed(1));
+    athlete.tidurDurasi = parseFloat((tidurDurasi || 0).toFixed(1));
+  }));
   
   return athletes;
 };
 
 // Helper functions
 async function calculateAthleteStatus(athleteId, client) {
-  // 1. Logika Cedera Override
+  // 1. Logika Cedera & Rehabilitasi Override
   const injuryRes = await client.query(
-    "SELECT id FROM injury_records WHERE athlete_id = $1 AND status = 'Aktif' LIMIT 1", 
+    "SELECT id, status FROM injury_records WHERE athlete_id = $1 AND deleted_at IS NULL AND (status = 'Aktif' OR status = 'Rehabilitasi') ORDER BY CASE WHEN status = 'Aktif' THEN 1 ELSE 2 END LIMIT 1", 
     [athleteId]
   );
-  if (injuryRes.rows.length > 0) return { status: 'Cedera', spkScore: 0 };
+  if (injuryRes.rows.length > 0) {
+    const injStatus = injuryRes.rows[0].status === 'Rehabilitasi' ? 'Rehabilitasi' : 'Cedera';
+    return { status: injStatus, spkScore: 0 };
+  }
 
   // 2. Fetch Athlete Data, Team Settings, and Standards
   const athRes = await client.query("SELECT team_id, position FROM athletes WHERE id = $1", [athleteId]);
@@ -425,6 +430,20 @@ async function calculateAthleteStatus(athleteId, client) {
     threshold_prima: 85, threshold_underperform: 70,
     weight_fisik: 0.40, weight_bia: 0.25, weight_mental: 0.20, weight_tidur: 0.15
   };
+
+  // Check for position-specific custom weights (team_position_weights) per Proposal 2.4.1 A.b
+  try {
+    const posWeightRes = await client.query("SELECT * FROM team_position_weights WHERE team_id = $1 AND position = $2", [teamId, position]);
+    if (posWeightRes && posWeightRes.rows && posWeightRes.rows.length > 0) {
+      const pw = posWeightRes.rows[0];
+      if (pw.weight_fisik !== undefined) settings.weight_fisik = parseFloat(pw.weight_fisik);
+      if (pw.weight_bia !== undefined) settings.weight_bia = parseFloat(pw.weight_bia);
+      if (pw.weight_mental !== undefined) settings.weight_mental = parseFloat(pw.weight_mental);
+      if (pw.weight_tidur !== undefined) settings.weight_tidur = parseFloat(pw.weight_tidur);
+    }
+  } catch (err) {
+    // Graceful fallback to team_settings if team_position_weights table does not exist
+  }
 
   const stdRes = await client.query("SELECT metric_name, standard_value FROM team_standards WHERE team_id = $1 AND position = $2", [teamId, position]);
   const standards = {};
@@ -453,7 +472,7 @@ async function calculateAthleteStatus(athleteId, client) {
     const cat = m.metric_category.toLowerCase();
     const name = m.metric_name.toLowerCase();
     
-    if (cat.includes('fisik') || cat.includes('physical')) {
+    if ((cat.includes('fisik') || cat.includes('physical')) && !name.includes('inbody') && !name.includes('fat')) {
       physical[m.metric_name] = val;
     } else if (cat.includes('mental') || cat.includes('tidur') || cat.includes('sleep')) {
       if (name.includes('tidur') || name.includes('sleep')) {
@@ -517,10 +536,10 @@ async function calculateAthleteStatus(athleteId, client) {
     : 0;
 
   // Holistic Score with Dynamic Weight Normalization
-  let w_fisik = s_fisik > 0 ? settings.weight_fisik : 0;
-  let w_bia = s_bia > 0 ? settings.weight_bia : 0;
-  let w_mental = s_mental > 0 ? settings.weight_mental : 0;
-  let w_tidur = s_tidur > 0 ? settings.weight_tidur : 0;
+  let w_fisik = s_fisik > 0 ? parseFloat(settings.weight_fisik) : 0;
+  let w_bia = s_bia > 0 ? parseFloat(settings.weight_bia) : 0;
+  let w_mental = s_mental > 0 ? parseFloat(settings.weight_mental) : 0;
+  let w_tidur = s_tidur > 0 ? parseFloat(settings.weight_tidur) : 0;
   
   const totalWeight = w_fisik + w_bia + w_mental + w_tidur;
   let skorHolistik = 0;
@@ -535,8 +554,17 @@ async function calculateAthleteStatus(athleteId, client) {
   }
 
   let status = 'Underperform';
-  if (skorHolistik >= settings.threshold_prima) status = 'Prima';
-  else if (skorHolistik >= settings.threshold_underperform) status = 'Fit';
+  const minReadiness = settings.threshold_underperform || 70;
+  if (skorHolistik >= settings.threshold_prima) {
+    // Draft Proposal 2.4.1 A.c.2: Prima requires Skor Holistik >= threshold_prima AND Mental/Tidur meets minimum threshold
+    if ((s_mental > 0 && s_mental < minReadiness) || (s_tidur > 0 && s_tidur < minReadiness)) {
+      status = 'Fit';
+    } else {
+      status = 'Prima';
+    }
+  } else if (skorHolistik >= settings.threshold_underperform) {
+    status = 'Fit';
+  }
   
   return { 
     status, 
@@ -714,37 +742,111 @@ async function generateTrainingRecommendations(athleteId, teamId) {
   const athlete = await getAthleteById(athleteId, teamId);
   if (!athlete) return [];
 
-  const latestPhysical = await getLatestPhysicalAssessment(athleteId, teamId);
-  if (!latestPhysical) return [];
+  // Fetch Team Standards
+  const stdRes = await pool.query("SELECT metric_name, standard_value FROM team_standards WHERE team_id = $1 AND position = $2", [teamId, athlete.position]);
+  const standards = {};
+  stdRes.rows.forEach(r => standards[r.metric_name.toLowerCase()] = r.standard_value);
 
-  const weights = await getCriteriaWeightsByPosition(athlete.position);
-  const exercises = await getExercises();
+  // Fetch Latest Metrics
+  const latestAssRes = await pool.query(
+    "SELECT id FROM assessments WHERE athlete_id = $1 ORDER BY date DESC LIMIT 1", 
+    [athleteId]
+  );
+  if (latestAssRes.rows.length === 0) return [];
+  const assessmentId = latestAssRes.rows[0].id;
 
-  const scoredExercises = exercises.map((ex) => {
-    let score = 0;
-    weights.forEach((w) => {
-      if (ex.focus_area.toLowerCase().includes(w.criteria_name.toLowerCase())) {
-        score += w.weight * 10;
+  const metricsRes = await pool.query(
+    "SELECT metric_category, metric_name, value FROM assessment_metrics WHERE assessment_id = $1", 
+    [assessmentId]
+  );
+  
+  // Calculate normalized scores for each physical metric
+  const normalizedScores = [];
+  
+  metricsRes.rows.forEach(m => {
+    const val = parseFloat(m.value) || 0;
+    const cat = m.metric_category.toLowerCase();
+    const name = m.metric_name.toLowerCase();
+    
+    if ((cat.includes('fisik') || cat.includes('physical')) && !name.includes('opsional') && !name.includes('fat') && !name.includes('berat') && !name.includes('tinggi') && !name.includes('imt') && !name.includes('bmi')) {
+      const ideal = parseFloat(standards[name]) || val || 1; 
+      let score = 0;
+      if (name.includes('sprint') || name.includes('illinois')) {
+        score = Math.min(100, (ideal / (val || 1)) * 100);
+      } else {
+        score = Math.min(100, (val / ideal) * 100);
       }
-    });
+      
+      let mappedName = 'umum';
+      if (name.includes('sprint') || name.includes('kecepatan')) mappedName = 'kecepatan';
+      else if (name.includes('squat') || name.includes('kekuatan')) mappedName = 'kekuatan';
+      else if (name.includes('vo2') || name.includes('daya tahan')) mappedName = 'daya tahan';
+      else if (name.includes('illinois') || name.includes('kelincahan')) mappedName = 'kelincahan';
+      else if (name.includes('balance') || name.includes('keseimbangan')) mappedName = 'keseimbangan';
+      else if (name.includes('fleksibilitas')) mappedName = 'fleksibilitas';
 
-    if (athlete.status === "Rehabilitasi" && !ex.type.includes("Rehab")) {
-      score -= 5;
+      normalizedScores.push({ metric: mappedName, score, rawName: m.metric_name });
     }
-
-    return { ...ex, score };
   });
 
-  return scoredExercises
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 5)
-    .map((ex) => ({
-      exercise_id: ex.id,
-      name: ex.name,
-      type: ex.type,
-      focus_area: ex.focus_area,
-      description: ex.description,
-    }));
+  if (normalizedScores.length === 0) return { weakestStat: 'Umum', exercises: [] };
+
+  // Find the weakest metric
+  normalizedScores.sort((a, b) => a.score - b.score);
+  const weakestObj = normalizedScores[0];
+  const weakestMetric = weakestObj.metric;
+  const weakestRawName = weakestObj.rawName;
+
+  // Query exercise library for this weakness
+  const exercises = await getExercises();
+  
+  const recommendedExercises = exercises.filter(ex => {
+    const focus = (ex.focus_area || '').toLowerCase();
+    const mapped = (ex.mapped_metric || '').toLowerCase();
+    const name = (ex.name || '').toLowerCase();
+    const isBalanceMatch = (weakestMetric === 'keseimbangan') && (focus.includes('balance') || mapped.includes('balance') || name.includes('balance'));
+    return focus.includes(weakestMetric) || mapped.includes(weakestMetric) || name.includes(weakestMetric) || isBalanceMatch;
+  });
+
+  // If no exact match, fallback to cardio/strength/general
+  let finalExercises = recommendedExercises;
+  if (finalExercises.length === 0) {
+    finalExercises = exercises.filter(ex => ex.type && (ex.type.toLowerCase().includes('cardio') || ex.type.toLowerCase().includes('strength') || ex.type.toLowerCase().includes('fisik')));
+  }
+
+  // If injured or rehab, recommend flexibility/rehab instead
+  if (athlete.status === 'Rehabilitasi' || athlete.status === 'Cedera') {
+    const rehabEx = exercises.filter(ex => ex.type && (ex.type.toLowerCase().includes('rehab') || ex.type.toLowerCase().includes('flexibility')));
+    if (rehabEx.length > 0) finalExercises = rehabEx;
+  }
+
+  // Calculate dynamic intensity depending on how weak the stat is compared to ideal standard
+  let dynamicIntensity = "Sedang (Peningkatan Progresif - 3 Set x 10-12 Rep)";
+  if (athlete.status === 'Rehabilitasi' || athlete.status === 'Cedera') {
+    dynamicIntensity = "Ringan (Pemulihan Bertahap - 2 Set x 10 Rep)";
+  } else if (weakestObj.score < 70) {
+    dynamicIntensity = "Tinggi (Intensif Pengejaran Target - 4 Set x 12-15 Rep)";
+  } else if (weakestObj.score < 85) {
+    dynamicIntensity = "Sedang (Peningkatan Progresif - 3 Set x 10-12 Rep)";
+  } else {
+    dynamicIntensity = "Ringan (Pemeliharaan Standar - 2 Set x 8-10 Rep)";
+  }
+
+  const resultExercises = finalExercises.slice(0, 5).map((ex) => ({
+    exercise_id: ex.id,
+    name: ex.name,
+    type: ex.type,
+    focus_area: ex.focus_area,
+    description: ex.description,
+    mapped_metric: ex.mapped_metric,
+    intensity: dynamicIntensity,
+    reason: `Fokus latihan memperbaiki: ${weakestRawName} (${Math.round(weakestObj.score)}% dari Ideal)`
+  }));
+
+  return {
+    weakestStat: weakestRawName,
+    exercises: resultExercises
+  };
 }
 
 module.exports = {

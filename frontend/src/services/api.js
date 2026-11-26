@@ -2,7 +2,7 @@ import axios from "axios";
 
 // frontend/src/services/api.js
 const API_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api";
+  import.meta.env.VITE_API_BASE_URL || "/api";
 
 const api = axios.create({
   baseURL: API_URL,
@@ -27,7 +27,36 @@ api.interceptors.request.use(
     
     return config;
   },
-  (error) => Promise.reject(error)
+);
+
+// Handle token expiration globally
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response && error.response.status === 401) {
+      const errorMessage = error.response.data?.error || '';
+      // Clear local storage and redirect to login if token is expired or unauthorized
+      if (
+        errorMessage.toLowerCase().includes('token') || 
+        errorMessage.toLowerCase().includes('expired') ||
+        errorMessage.toLowerCase().includes('unauthorized') ||
+        !errorMessage // fallback
+      ) {
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+        localStorage.removeItem("activeTeamId");
+        
+        // Use custom event to notify React app (AuthContext can listen to this if needed, or we just hard redirect)
+        window.dispatchEvent(new CustomEvent('tokenExpired'));
+        
+        // Prevent redirect loop if already on login page
+        if (window.location.pathname !== '/login') {
+          window.location.href = '/login';
+        }
+      }
+    }
+    return Promise.reject(error);
+  }
 );
 
 // Auth APIs
@@ -35,6 +64,9 @@ export const authAPI = {
   login: (email, password) => api.post("/auth/login", { email, password }),
   register: (data) => api.post("/auth/register", data),
   changePassword: (newPassword) => api.post("/auth/change-password", { newPassword }),
+  updateProfile: (data) => api.put("/auth/profile", data),
+  verifyRecoveryKey: (data) => api.post("/auth/verify-recovery-key", data),
+  emergencyReset: (data) => api.post("/auth/emergency-reset", data),
 };
 
 // Support APIs
@@ -71,6 +103,7 @@ export const dashboardAPI = {
     api.get(`/dashboard/athlete/${athleteId}/physical`),
   getMental: (athleteId) => api.get(`/dashboard/athlete/${athleteId}/mental`),
   getSleep: (athleteId) => api.get(`/dashboard/athlete/${athleteId}/sleep`),
+  getERP: (athleteId) => api.get(`/dashboard/athlete/${athleteId}/erp`),
   getTeamOverview: () => api.get("/dashboard/team/overview"),
   getTeamAlerts: () => api.get("/dashboard/team/alerts"),
   getRecommendations: (athleteId) =>
@@ -91,6 +124,7 @@ export const exerciseAPI = {
   getPrograms: (athleteId) =>
     api.get(`/exercises/programs/athlete/${athleteId}`),
   createProgram: (data) => api.post("/exercises/programs", data),
+  deleteProgram: (id) => api.delete(`/exercises/programs/${id}`),
   getTrainingPrograms: () => api.get("/exercises/programs"),
   delete: (id) => api.delete(`/exercises/${id}`),
   update: (id, data) => api.put(`/exercises/${id}`, data),
@@ -157,6 +191,9 @@ export const recommendationAPI = {
 export const recycleBinAPI = {
   getItems: (type) => api.get(`/recycle-bin/${type}`),
   restoreItem: (type, id) => api.post(`/recycle-bin/${type}/${id}/restore`),
+  permanentDelete: (type, id) => api.delete(`/recycle-bin/${type}/${id}`),
+  emptyBin: (type = 'all') => api.post(`/recycle-bin/empty`, { type }),
+  cleanupExpired: (days = 30) => api.post(`/recycle-bin/cleanup`, { days }),
 };
 
 // Admin APIs
@@ -167,6 +204,15 @@ export const adminAPI = {
   createUser: (data) => api.post("/admin/users", data),
   updateUser: (id, data) => api.put(`/admin/users/${id}`, data),
   deleteUser: (id) => api.delete(`/admin/users/${id}`),
+};
+
+// Workload & ACWR APIs
+export const workloadAPI = {
+  create: (data) => api.post("/workloads", data),
+  getTeamSummary: (teamId) => api.get(`/workloads/team/${teamId || ''}`),
+  delete: (id) => api.delete(`/workloads/${id}`),
+  deleteWorkload: (id) => api.delete(`/workloads/${id}`),
+  completeWorkload: (id) => api.patch(`/workloads/${id}/complete`),
 };
 
 export default api;

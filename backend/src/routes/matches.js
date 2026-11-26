@@ -29,7 +29,7 @@ router.get("/", async (req, res) => {
 });
 
 // Create match
-router.post("/", authorizeRole("pelatih"), async (req, res) => {
+router.post("/", authorizeRole("pelatih", "medis"), async (req, res) => {
   try {
     const { opponentName, matchDate, venue, competition, resultStatus, score, stats } = req.body;
     if (!opponentName || !matchDate) {
@@ -50,9 +50,17 @@ router.post("/", authorizeRole("pelatih"), async (req, res) => {
       if (stats && Array.isArray(stats)) {
         for (const stat of stats) {
           await client.query(`
-            INSERT INTO match_statistics (match_id, athlete_id, minutes_played, goals, assists, yellow_cards, red_cards, rating)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-          `, [matchId, stat.athleteId, stat.minutesPlayed, stat.goals, stat.assists, stat.yellowCards, stat.redCards, stat.rating]);
+            INSERT INTO match_statistics (
+              match_id, athlete_id, minutes_played, goals, assists, 
+              shots_on_target, key_passes, tackles, interceptions, clearances,
+              yellow_cards, red_cards, rating
+            )
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+          `, [
+            matchId, stat.athleteId, stat.minutesPlayed, stat.goals, stat.assists, 
+            stat.shotsOnTarget, stat.keyPasses, stat.tackles, stat.interceptions, stat.clearances,
+            stat.yellowCards, stat.redCards, stat.rating
+          ]);
         }
       }
 
@@ -87,10 +95,14 @@ router.get("/:id/stats", async (req, res) => {
 });
 
 // Add stats to existing match
-router.post("/:id/stats", authorizeRole("pelatih"), async (req, res) => {
+router.post("/:id/stats", authorizeRole("pelatih", "medis"), async (req, res) => {
   try {
     const matchId = req.params.id;
-    const { athleteId, minutesPlayed, goals, assists, yellowCards, redCards, rating } = req.body;
+    const { 
+      athleteId, minutesPlayed, goals, assists, 
+      shotsOnTarget, keyPasses, tackles, interceptions, clearances,
+      yellowCards, redCards, rating 
+    } = req.body;
     
     // Check if stat for this athlete already exists
     const checkResult = await pool.query(
@@ -108,6 +120,11 @@ router.post("/:id/stats", authorizeRole("pelatih"), async (req, res) => {
     const mins = parseInt(minutesPlayed) || 0;
     const g = parseInt(goals) || 0;
     const a = parseInt(assists) || 0;
+    const sot = parseInt(shotsOnTarget) || 0;
+    const kp = parseInt(keyPasses) || 0;
+    const tck = parseInt(tackles) || 0;
+    const intc = parseInt(interceptions) || 0;
+    const clr = parseInt(clearances) || 0;
     const yc = parseInt(yellowCards) || 0;
     const rc = parseInt(redCards) || 0;
 
@@ -116,6 +133,11 @@ router.post("/:id/stats", authorizeRole("pelatih"), async (req, res) => {
 
     finalRating += g * 1.5;
     finalRating += a * 1.0;
+    finalRating += sot * 0.2;
+    finalRating += kp * 0.3;
+    finalRating += tck * 0.2;
+    finalRating += intc * 0.2;
+    finalRating += clr * 0.1;
     finalRating -= yc * 0.5;
     finalRating -= rc * 2.0;
 
@@ -123,10 +145,18 @@ router.post("/:id/stats", authorizeRole("pelatih"), async (req, res) => {
     finalRating = parseFloat(finalRating.toFixed(1));
 
     const result = await pool.query(`
-      INSERT INTO match_statistics (match_id, athlete_id, minutes_played, goals, assists, yellow_cards, red_cards, rating)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      INSERT INTO match_statistics (
+        match_id, athlete_id, minutes_played, goals, assists,
+        shots_on_target, key_passes, tackles, interceptions, clearances,
+        yellow_cards, red_cards, rating
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
       RETURNING *
-    `, [matchId, athleteId, minutesPlayed || 0, goals || 0, assists || 0, yellowCards || 0, redCards || 0, finalRating]);
+    `, [
+      matchId, athleteId, mins, g, a, 
+      sot, kp, tck, intc, clr, 
+      yc, rc, finalRating
+    ]);
     
     res.status(201).json(result.rows[0]);
   } catch (error) {

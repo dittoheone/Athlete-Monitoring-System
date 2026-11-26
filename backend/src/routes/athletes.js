@@ -1,5 +1,6 @@
 const express = require("express");
 const { pool } = require("../database/init");
+const queries = require("../database/queries");
 const { authenticateToken } = require("../middleware/auth");
 const { logActivity } = require("../utils/activityLogger");
 
@@ -16,8 +17,23 @@ router.get("/", async (req, res) => {
   try {
     const page = parseInt(req.query.page);
     const limit = parseInt(req.query.limit);
-    const teamId = req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null);
+    const requestedTeamId = parseInt(req.query.teamId);
     
+    // Authorization check: Prevent cross-tenant data leaks
+    let teamId;
+    if (requestedTeamId) {
+      const isAuthorized = req.user.teams && req.user.teams.some(t => t.id === requestedTeamId);
+      if (!isAuthorized && req.user.role !== 'superadmin') {
+        return res.status(403).json({ error: "Access denied to this team" });
+      }
+      teamId = requestedTeamId;
+    } else {
+      teamId = req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null;
+    }
+
+    if (!teamId) {
+      return res.status(403).json({ error: "No team context found" });
+    }
     let query = `
       SELECT * FROM athletes 
       WHERE team_id = $1 AND deleted_at IS NULL
@@ -88,19 +104,25 @@ router.get("/:id", async (req, res) => {
   }
 });
 
-// Create athlete (Coach only)
+// Create athlete (Coach and Medical team)
 router.post("/", async (req, res) => {
   try {
-    if (req.user.role !== "pelatih") {
+    if (req.user.role !== "pelatih" && req.user.role !== "medis" && req.user.role !== "admin") {
       return res
         .status(403)
-        .json({ error: "Only coaches can create athletes" });
+        .json({ error: "Only coaches and medical staff can create athletes" });
     }
 
-    const { name, position } = req.body;
+    const { name, position, photo_url } = req.body;
+    const requestedTeamId = parseInt(req.query.teamId) || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null);
+    
+    // Authorization check
+    if (!requestedTeamId || (req.user.role !== 'superadmin' && !req.user.teams.some(t => t.id === requestedTeamId))) {
+      return res.status(403).json({ error: "Access denied to this team" });
+    }
 
     if (!name || !position) {
-      return res.status(400).json({ error: "Name and position required" });
+      return res.status(400).json({ error: "Name and position are required" });
     }
 
     const validPositions = ["Striker", "Midfielder", "Defender", "Goalkeeper"];
@@ -110,11 +132,11 @@ router.post("/", async (req, res) => {
 
     const result = await pool.query(
       `
-      INSERT INTO athletes (team_id, name, position, status) 
-      VALUES ($1, $2, $3, 'Fit')
+      INSERT INTO athletes (team_id, name, position, status, photo_url) 
+      VALUES ($1, $2, $3, 'Fit', $4)
       RETURNING id
     `,
-      [(req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null)), name, position]
+      [requestedTeamId, name, position, photo_url || null]
     );
 
     res.status(201).json({
@@ -133,7 +155,7 @@ router.post("/", async (req, res) => {
 // Update athlete
 router.put("/:id", async (req, res) => {
   try {
-    const { name, position, status } = req.body;
+    const { name, position, status, photo_url } = req.body;
     const athleteId = req.params.id;
 
     // Verify athlete belongs to user's team
@@ -159,23 +181,24 @@ router.put("/:id", async (req, res) => {
       updates.push(`position = $${updates.length + 1}`);
       values.push(position);
     }
-    if (status) {
-      updates.push(`status = $${updates.length + 1}`);
-      values.push(status);
+    if (photo_url !== undefined) {
+      updates.push(`photo_url = $${updates.length + 1}`);
+      values.push(photo_url);
     }
 
-    if (updates.length === 0) {
-      return res.status(400).json({ error: "No fields to update" });
+    if (updates.length > 0) {
+      values.push(athleteId);
+      await pool.query(
+        `UPDATE athletes SET ${updates.join(", ")} WHERE id = $${values.length}`,
+        values
+      );
     }
 
-    values.push(athleteId);
+    // Automatically recalculate status based on assessments/injuries/standards
+    const { status: autoStatus } = await queries.calculateAthleteStatus(athleteId, pool);
+    await pool.query("UPDATE athletes SET status = $1 WHERE id = $2", [autoStatus, athleteId]);
 
-    await pool.query(
-      `UPDATE athletes SET ${updates.join(", ")} WHERE id = $${values.length}`,
-      values
-    );
-
-    res.json({ message: "Athlete updated successfully" });
+    res.json({ message: "Athlete updated successfully", status: autoStatus });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Failed to update athlete" });
@@ -185,10 +208,10 @@ router.put("/:id", async (req, res) => {
 // Delete athlete
 router.delete("/:id", async (req, res) => {
   try {
-    if (req.user.role !== "pelatih") {
+    if (req.user.role !== "pelatih" && req.user.role !== "medis" && req.user.role !== "admin") {
       return res
         .status(403)
-        .json({ error: "Only coaches can delete athletes" });
+        .json({ error: "Only coaches and medical staff can delete athletes" });
     }
 
     const athleteId = req.params.id;

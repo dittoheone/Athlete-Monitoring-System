@@ -209,6 +209,24 @@ exerciseRouter.post("/programs", async (req, res) => {
   }
 });
 
+// Delete training program / practice assignment (Medical and Coach teams)
+exerciseRouter.delete("/programs/:id", async (req, res) => {
+  if (req.user.role !== 'medis' && req.user.role !== 'pelatih' && req.user.role !== 'admin') {
+    return res.status(403).json({ error: "Access denied" });
+  }
+  try {
+    const { id } = req.params;
+    const result = await pool.query("DELETE FROM training_programs WHERE id = $1 RETURNING id", [id]);
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: "Program latihan tidak ditemukan" });
+    }
+    res.json({ message: "Program latihan berhasil dihapus dari atlet" });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Gagal menghapus program latihan" });
+  }
+});
+
 module.exports = {
   exerciseRouter,
 };

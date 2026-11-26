@@ -3,6 +3,7 @@
 .env.local
 .env.*
 !.env.example
+!.env.*.example
 
 # Logs
 logs/
@@ -29,9 +30,22 @@ target/
 __pycache__/
 *.pyc
 
+# Test coverage
+coverage/
+*.lcov
+.nyc_output/
+
+# Local archives, scratch & AI generated
+archive_skripsi/
+scratch_pdf/
+temp_docx_extract/
+brain/
+*.tmp
+
 # OS generated files
 .DS_Store
 Thumbs.db
+desktop.ini
 
 # IDE specific
 .vscode/

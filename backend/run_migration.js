@@ -57,7 +57,7 @@ async function migrate() {
     await client.query(`CREATE INDEX IF NOT EXISTS idx_athletes_team_status ON athletes(team_id, status);`);
     console.log("Created indexes.");
 
-    // Create a new team and new users and assign them appropriately as requested by the user
+    // Tambah tim baru dan penugasan user multi-team
     // Add another team
     const newTeamRes = await client.query(`
       INSERT INTO teams (name) VALUES ('Tim Elite Nusantara') 

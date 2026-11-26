@@ -1,16 +1,30 @@
 # Athlete Monitoring System - Quick Start Guide
 
-## One-Command Startup
+## 🚀 Cara Menjalankan Sistem (Startup Options)
 
-After initial setup, you can start both frontend and backend with a single command:
+### Opsi 1: 1-Click Launcher Windows (Paling Mudah)
+Cukup klik ganda (*double-click*) file berikut di folder utama:
+* **`START_AMS.bat`** : Otomatis memeriksa dependensi, menjalankan Backend & Frontend sekaligus, dan langsung membuka peramban (*browser*) ke `http://localhost:5173`.
+* **`STOP_AMS.bat`** : Membersihkan dan mematikan seluruh proses di port 5000 & 5173 jika diperlukan.
 
+### Opsi 2: Menggunakan Terminal (One-Command Startup)
+Jalankan perintah ini di folder root:
 ```bash
 npm run dev
 ```
 
-This will simultaneously start:
-- **Backend server** on http://localhost:5000
-- **Frontend app** on http://localhost:5173
+Perintah ini akan menjalankan secara simultan:
+- **Backend server** di `http://localhost:5000`
+- **Frontend app** di `http://localhost:5173`
+
+### Opsi 3: Deploy di Home Server (CasaOS / Docker)
+Sistem ini sudah siap dijalankan di kontainer Docker atau Home Server (CasaOS) dengan satu perintah:
+```bash
+cp .env.docker.example .env
+docker compose up -d --build
+```
+Aplikasi akan aktif di `http://<ip-server>:8080`.
+📖 Panduan lengkap CasaOS tersedia di: [CASAOS_DEPLOYMENT.md](file:///c:/Users/user/Documents/GitHub/Athlete-Monitoring-System-2/CASAOS_DEPLOYMENT.md)
 
 ## Initial Setup (First Time Only)
 

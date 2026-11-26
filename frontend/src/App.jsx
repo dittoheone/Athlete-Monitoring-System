@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContexts";
+import { ThemeProvider } from "./context/ThemeContext";
 import { ToastProvider } from "./context/ToastProvider";
 import LoginPage from "./pages/LoginPage";
 import MedisPage from "./pages/MedisPage";
@@ -114,15 +115,26 @@ const queryClient = new QueryClient({
   },
 });
 
+import TopProgressBar from "./components/common/TopProgressBar";
+import PageTitleUpdater from "./components/common/PageTitleUpdater";
+
+import { SidebarProvider } from "./context/SidebarContext";
+
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <ToastProvider>
-          <BrowserRouter>
-            <AppRoutes />
-          </BrowserRouter>
-        </ToastProvider>
+        <ThemeProvider>
+          <TopProgressBar />
+          <ToastProvider>
+            <BrowserRouter>
+              <SidebarProvider>
+                <PageTitleUpdater />
+                <AppRoutes />
+              </SidebarProvider>
+            </BrowserRouter>
+          </ToastProvider>
+        </ThemeProvider>
       </AuthProvider>
     </QueryClientProvider>
   );

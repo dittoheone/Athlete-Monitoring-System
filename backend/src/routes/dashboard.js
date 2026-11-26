@@ -130,14 +130,14 @@ router.get("/athlete/:athleteId/physical", async (req, res) => {
 
     const latestAssessmentResult = await pool.query(
       `
-      SELECT a.id, a.date, ath.position
+      SELECT a.id, a.date, ath.position, ath.team_id
       FROM assessments a
       JOIN athletes ath ON a.athlete_id = ath.id
-      WHERE a.athlete_id = $1 AND ath.team_id = $2
+      WHERE a.athlete_id = $1
       ORDER BY a.date DESC
       LIMIT 1
     `,
-      [athleteId, (req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null))]
+      [athleteId]
     );
 
     const latestAssessment = latestAssessmentResult.rows[0];
@@ -156,13 +156,19 @@ router.get("/athlete/:athleteId/physical", async (req, res) => {
     );
     const metrics = metricsResult.rows;
 
-    // Fetch standards
+    // Fetch standards for the athlete's team & position (fallback to default team if needed)
     const stdRes = await pool.query(
-      "SELECT metric_name, standard_value FROM team_standards WHERE team_id = $1 AND position = $2", 
-      [(req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null)), latestAssessment.position]
+      `SELECT metric_name, standard_value 
+       FROM team_standards 
+       WHERE (team_id = $1 OR team_id = 1 OR team_id IS NULL) AND position = $2`, 
+      [latestAssessment.team_id || 1, latestAssessment.position]
     );
     const standards = {};
-    stdRes.rows.forEach(r => standards[r.metric_name] = r.standard_value);
+    const norm = (str) => (str || '').replace(/₂/g, '2').toLowerCase().replace(/\s+/g, ' ').trim();
+    stdRes.rows.forEach(r => {
+      standards[r.metric_name] = r.standard_value;
+      standards[norm(r.metric_name)] = r.standard_value;
+    });
 
     // Calculate overall fitness score (normalized 0-100 based on standard values)
     let totalScore = 0;
@@ -171,7 +177,8 @@ router.get("/athlete/:athleteId/physical", async (req, res) => {
     const processedMetrics = metrics.map(m => {
       let score = 0;
       const val = parseFloat(m.value) || 0;
-      const ideal = parseFloat(standards[m.metric_name]) || val || 1;
+      const mNorm = norm(m.metric_name);
+      const ideal = parseFloat(standards[m.metric_name] !== undefined ? standards[m.metric_name] : standards[mNorm]) || val || 1;
       const name = m.metric_name.toLowerCase();
 
       if (name.includes('sprint') || name.includes('illinois')) {
@@ -185,7 +192,9 @@ router.get("/athlete/:athleteId/physical", async (req, res) => {
 
       return {
         metric: m.metric_name,
-        value: m.value,
+        value: val,
+        rawValue: val,
+        standardValue: ideal !== 1 ? ideal : '-',
         normalizedScore: Math.round(score),
         maxValue: 100,
       };
@@ -313,6 +322,52 @@ router.get("/athlete/:athleteId/sleep", async (req, res) => {
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Failed to fetch sleep data" });
+  }
+});
+
+// Get ERP data
+router.get("/athlete/:athleteId/erp", async (req, res) => {
+  try {
+    const { athleteId } = req.params;
+
+    const latestAssessmentResult = await pool.query(
+      `
+      SELECT a.id, a.date
+      FROM assessments a
+      JOIN athletes ath ON a.athlete_id = ath.id
+      WHERE a.athlete_id = $1 AND ath.team_id = $2
+      ORDER BY a.date DESC
+      LIMIT 1
+    `,
+      [athleteId, (req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null))]
+    );
+
+    const latestAssessment = latestAssessmentResult.rows[0];
+
+    if (!latestAssessment) {
+      return res.json({ metrics: [] });
+    }
+
+    const metricsResult = await pool.query(
+      `
+      SELECT metric_name, value
+      FROM assessment_metrics
+      WHERE assessment_id = $1 AND metric_category = 'ERP'
+    `,
+      [latestAssessment.id]
+    );
+
+    res.json({
+      date: latestAssessment.date,
+      metrics: metricsResult.rows.map((m) => ({
+        metric: m.metric_name,
+        value: m.value,
+        maxValue: 10,
+      })),
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Failed to fetch ERP data" });
   }
 });
 

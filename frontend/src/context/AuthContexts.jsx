@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect } from "react";
 import { authAPI } from "../services/api";
+import { useQueryClient } from "@tanstack/react-query";
 
 const AuthContext = createContext(null);
 
@@ -7,6 +8,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [activeTeamId, setActiveTeamId] = useState(null);
   const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     // Check for existing token on mount
@@ -56,12 +58,23 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const loginWithSession = (token, userData) => {
+    localStorage.setItem("token", token);
+    localStorage.setItem("user", JSON.stringify(userData));
+    setUser(userData);
+    if (userData.teams && userData.teams.length > 0) {
+      setActiveTeamId(userData.teams[0].id);
+      localStorage.setItem("activeTeamId", userData.teams[0].id);
+    }
+  };
+
   const logout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     localStorage.removeItem("activeTeamId");
     setUser(null);
     setActiveTeamId(null);
+    queryClient.clear();
   };
 
   const updateUser = (updates) => {
@@ -71,7 +84,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, updateUser, activeTeamId, setActiveTeamId: (id) => {
+    <AuthContext.Provider value={{ user, loading, login, loginWithSession, logout, updateUser, activeTeamId, setActiveTeamId: (id) => {
       setActiveTeamId(id);
       localStorage.setItem("activeTeamId", id);
     }}}>
