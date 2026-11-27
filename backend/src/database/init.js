@@ -110,7 +110,7 @@ async function initializeDatabase() {
         assessment_id INTEGER NOT NULL REFERENCES assessments(id) ON DELETE CASCADE,
         metric_category TEXT NOT NULL,
         metric_name TEXT NOT NULL,
-        value INTEGER NOT NULL
+        value REAL NOT NULL
       );
     `);
     
@@ -294,6 +294,7 @@ async function initializeDatabase() {
         workload INTEGER NOT NULL,
         session_type TEXT NOT NULL,
         notes TEXT,
+        completed BOOLEAN DEFAULT FALSE,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `);
@@ -347,6 +348,7 @@ async function initializeDatabase() {
     }
 
     await client.query(`ALTER TABLE workload_records ADD COLUMN IF NOT EXISTS completed BOOLEAN DEFAULT FALSE;`);
+    await client.query(`ALTER TABLE assessment_metrics ALTER COLUMN value TYPE REAL;`);
 
     logger.info('✓ Database tables created');
     
