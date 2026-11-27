@@ -14,22 +14,31 @@ router.get("/athlete/:athleteId", async (req, res) => {
   try {
     const { athleteId } = req.params;
 
-    // Verify athlete belongs to user's team
-    const athlete = await queries.getAthleteById(athleteId, (req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null)));
+    // Verify athlete exists
+    const athlete = await queries.getAthleteById(athleteId);
     if (!athlete) {
       return res.status(404).json({ error: "Athlete not found" });
     }
 
+    if (req.user.role !== 'admin' && req.user.role !== 'superadmin') {
+      const isAuthorized = req.user.teams && req.user.teams.some(t => t.id === athlete.team_id);
+      if (!isAuthorized) {
+        return res.status(403).json({ error: "Access denied to this athlete" });
+      }
+    }
+
+    const teamId = athlete.team_id;
+
     // Get rule-based recommendations
     const ruleRecommendations = await queries.evaluateRecommendations(
       athleteId,
-      (req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null))
+      teamId
     );
 
     // Get training recommendations
     const trainingRecommendations = await queries.generateTrainingRecommendations(
       athleteId,
-      (req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null))
+      teamId
     );
 
     // Calculate actual SPK scores to display in the frontend/PDF
@@ -61,9 +70,16 @@ router.post("/training-program", async (req, res) => {
   try {
     const { athleteId, exerciseId, ...programData } = req.body;
 
-    const athlete = await queries.getAthleteById(athleteId, (req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null)));
+    const athlete = await queries.getAthleteById(athleteId);
     if (!athlete) {
       return res.status(404).json({ error: "Athlete not found" });
+    }
+
+    if (req.user.role !== 'admin' && req.user.role !== 'superadmin') {
+      const isAuthorized = req.user.teams && req.user.teams.some(t => t.id === athlete.team_id);
+      if (!isAuthorized) {
+        return res.status(403).json({ error: "Access denied to this athlete" });
+      }
     }
 
     const programId = await queries.createTrainingProgram(
@@ -88,9 +104,16 @@ router.get("/training/:athleteId", async (req, res) => {
     const { athleteId } = req.params;
 
     // Verify athlete belongs to user's team
-    const athlete = await queries.getAthleteById(athleteId, (req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null)));
+    const athlete = await queries.getAthleteById(athleteId);
     if (!athlete) {
       return res.status(404).json({ error: "Athlete not found" });
+    }
+
+    if (req.user.role !== 'admin' && req.user.role !== 'superadmin') {
+      const isAuthorized = req.user.teams && req.user.teams.some(t => t.id === athlete.team_id);
+      if (!isAuthorized) {
+        return res.status(403).json({ error: "Access denied to this athlete" });
+      }
     }
 
     // Get criteria weights for athlete's position

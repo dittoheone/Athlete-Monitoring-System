@@ -59,13 +59,16 @@ INSERT INTO "users" ("id", "name", "email", "password", "role", "last_active", "
 INSERT INTO "users" ("id", "name", "email", "password", "role", "last_active", "is_active", "deleted_at", "deleted_by", "requires_password_change", "photo_url", "theme") VALUES (1, 'Dr. Budi', 'medis@test.com', '$2b$12$jpZCqsXDuC7A.w6bzz7JsujauwkcnXzVHRmprXBdQfRrB0QuMhiw6', 'medis', '2026-11-24T21:32:30.856Z', TRUE, NULL, NULL, FALSE, '', 'light') ON CONFLICT DO NOTHING;
 COMMIT;
 
--- Table: user_teams (5 rows)
+-- Table: user_teams (8 rows)
 BEGIN;
-INSERT INTO "user_teams" ("user_id", "team_id") VALUES (1, 2) ON CONFLICT DO NOTHING;
 INSERT INTO "user_teams" ("user_id", "team_id") VALUES (1, 1) ON CONFLICT DO NOTHING;
-INSERT INTO "user_teams" ("user_id", "team_id") VALUES (10, 1) ON CONFLICT DO NOTHING;
-INSERT INTO "user_teams" ("user_id", "team_id") VALUES (2, 2) ON CONFLICT DO NOTHING;
+INSERT INTO "user_teams" ("user_id", "team_id") VALUES (1, 2) ON CONFLICT DO NOTHING;
 INSERT INTO "user_teams" ("user_id", "team_id") VALUES (2, 1) ON CONFLICT DO NOTHING;
+INSERT INTO "user_teams" ("user_id", "team_id") VALUES (2, 2) ON CONFLICT DO NOTHING;
+INSERT INTO "user_teams" ("user_id", "team_id") VALUES (3, 1) ON CONFLICT DO NOTHING;
+INSERT INTO "user_teams" ("user_id", "team_id") VALUES (3, 2) ON CONFLICT DO NOTHING;
+INSERT INTO "user_teams" ("user_id", "team_id") VALUES (3, 4) ON CONFLICT DO NOTHING;
+INSERT INTO "user_teams" ("user_id", "team_id") VALUES (10, 1) ON CONFLICT DO NOTHING;
 COMMIT;
 
 -- Table: athletes (34 rows)
@@ -106,10 +109,11 @@ INSERT INTO "athletes" ("id", "team_id", "name", "position", "status", "last_ass
 INSERT INTO "athletes" ("id", "team_id", "name", "position", "status", "last_assessment_date", "date_of_birth", "deleted_at", "deleted_by", "photo_url") VALUES (107, 2, 'Kurnia Meiga', 'Goalkeeper', 'Rehabilitasi', '2026-06-22T17:00:00.000Z', '1999-12-23T17:00:00.000Z', NULL, NULL, 'https://ui-avatars.com/api/?name=Kurnia%20Meiga&background=BE123C&color=fff&size=128&bold=true') ON CONFLICT DO NOTHING;
 COMMIT;
 
--- Table: team_settings (2 rows)
+-- Table: team_settings (3 rows)
 BEGIN;
 INSERT INTO "team_settings" ("id", "team_id", "threshold_prima", "threshold_underperform", "weight_fisik", "weight_bia", "weight_mental", "weight_tidur") VALUES (1, 1, 85, 70, 0.4, 0.25, 0.2, 0.15) ON CONFLICT DO NOTHING;
 INSERT INTO "team_settings" ("id", "team_id", "threshold_prima", "threshold_underperform", "weight_fisik", "weight_bia", "weight_mental", "weight_tidur") VALUES (2, 4, 85, 70, 0.4, 0.25, 0.2, 0.15) ON CONFLICT DO NOTHING;
+INSERT INTO "team_settings" ("id", "team_id", "threshold_prima", "threshold_underperform", "weight_fisik", "weight_bia", "weight_mental", "weight_tidur") VALUES (3, 2, 85, 70, 0.4, 0.25, 0.2, 0.15) ON CONFLICT DO NOTHING;
 COMMIT;
 
 -- Table: team_standards (56 rows)
@@ -3088,13 +3092,15 @@ INSERT INTO "rtp_milestones" ("id", "rtp_protocol_id", "stage_number", "stage_na
 INSERT INTO "rtp_milestones" ("id", "rtp_protocol_id", "stage_number", "stage_name", "criteria_description", "medical_signoff", "medical_signoff_by", "medical_signoff_at", "notes", "completed_at") VALUES (30, 6, 5, 'Siap Bertanding (Full Return to Play)', 'Kondisi fisik prima 100% dan siap diturunkan dalam pertandingan resmi.', FALSE, NULL, NULL, NULL, NULL) ON CONFLICT DO NOTHING;
 COMMIT;
 
--- Table: matches (5 rows)
+-- Table: matches (7 rows)
 BEGIN;
 INSERT INTO "matches" ("id", "team_id", "opponent_name", "match_date", "venue", "competition", "result_status", "score") VALUES (1, 1, 'Persija Jakarta', '2026-04-30T17:00:00.000Z', 'Gelora Bung Karno', 'Liga 1', 'W', '2-1') ON CONFLICT DO NOTHING;
 INSERT INTO "matches" ("id", "team_id", "opponent_name", "match_date", "venue", "competition", "result_status", "score") VALUES (3, 1, 'Persebaya', '2026-05-14T17:00:00.000Z', 'Gelora Bung Tomo', 'Liga 1', 'W', '3-0') ON CONFLICT DO NOTHING;
 INSERT INTO "matches" ("id", "team_id", "opponent_name", "match_date", "venue", "competition", "result_status", "score") VALUES (2, 1, 'Persib Bandung', '2026-05-07T17:00:00.000Z', 'Gelora Bandung Lautan Api', 'Liga 1', 'D', '1-1') ON CONFLICT DO NOTHING;
 INSERT INTO "matches" ("id", "team_id", "opponent_name", "match_date", "venue", "competition", "result_status", "score") VALUES (5, 1, 'Bali United', '2026-05-28T17:00:00.000Z', 'Kapten I Wayan Dipta', 'Liga 1', 'D', '2-2') ON CONFLICT DO NOTHING;
 INSERT INTO "matches" ("id", "team_id", "opponent_name", "match_date", "venue", "competition", "result_status", "score") VALUES (4, 1, 'Arema FC', '2026-05-21T17:00:00.000Z', 'Kanjuruhan', 'Liga 1', 'L', '0-2') ON CONFLICT DO NOTHING;
+INSERT INTO "matches" ("id", "team_id", "opponent_name", "match_date", "venue", "competition", "result_status", "score") VALUES (6, 2, 'PSM Makassar', '2026-05-10T17:00:00.000Z', 'Stadion Gelora B.J. Habibie', 'Liga 1', 'W', '2-0') ON CONFLICT DO NOTHING;
+INSERT INTO "matches" ("id", "team_id", "opponent_name", "match_date", "venue", "competition", "result_status", "score") VALUES (7, 2, 'Borneo FC', '2026-05-18T17:00:00.000Z', 'Stadion Segiri', 'Liga 1', 'D', '1-1') ON CONFLICT DO NOTHING;
 COMMIT;
 
 -- Table: match_statistics (70 rows)
@@ -3171,12 +3177,14 @@ INSERT INTO "match_statistics" ("id", "match_id", "athlete_id", "minutes_played"
 INSERT INTO "match_statistics" ("id", "match_id", "athlete_id", "minutes_played", "goals", "assists", "yellow_cards", "red_cards", "rating", "shots_on_target", "key_passes", "tackles", "interceptions", "clearances") VALUES (70, 5, 35, 70, 0, 1, 1, 0, 8.1, 0, 0, 0, 0, 0) ON CONFLICT DO NOTHING;
 COMMIT;
 
--- Table: team_schedules (4 rows)
+-- Table: team_schedules (6 rows)
 BEGIN;
 INSERT INTO "team_schedules" ("id", "team_id", "date", "title", "target", "session_type", "time_range", "created_at", "deleted_at", "deleted_by") VALUES (1, 1, '2026-06-14T00:11:25.086Z', 'Tactical & Fitness', 'All Players', 'Pagi', '08:00 - 10:00', '2026-06-12T17:11:25.269Z', NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "team_schedules" ("id", "team_id", "date", "title", "target", "session_type", "time_range", "created_at", "deleted_at", "deleted_by") VALUES (2, 1, '2026-06-15T00:11:25.086Z', 'Recovery Session', 'Starting XI', 'Sore', '16:00 - 17:30', '2026-06-12T17:11:25.527Z', NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "team_schedules" ("id", "team_id", "date", "title", "target", "session_type", "time_range", "created_at", "deleted_at", "deleted_by") VALUES (3, 1, '2026-06-16T00:11:25.086Z', 'Set Piece Practice', 'All Players', 'Pagi', '08:00 - 10:00', '2026-06-12T17:11:25.774Z', NULL, NULL) ON CONFLICT DO NOTHING;
 INSERT INTO "team_schedules" ("id", "team_id", "date", "title", "target", "session_type", "time_range", "created_at", "deleted_at", "deleted_by") VALUES (4, 1, '2026-06-17T00:11:25.086Z', 'Match vs Persija', 'Match Squad', 'Sore', '15:30 - 18:00', '2026-06-12T17:11:26.017Z', NULL, NULL) ON CONFLICT DO NOTHING;
+INSERT INTO "team_schedules" ("id", "team_id", "date", "title", "target", "session_type", "time_range", "created_at", "deleted_at", "deleted_by") VALUES (5, 2, '2026-06-14T00:11:25.086Z', 'Speed & Agility Drills', 'All Players', 'Pagi', '08:00 - 10:00', '2026-06-12T17:11:25.269Z', NULL, NULL) ON CONFLICT DO NOTHING;
+INSERT INTO "team_schedules" ("id", "team_id", "date", "title", "target", "session_type", "time_range", "created_at", "deleted_at", "deleted_by") VALUES (6, 2, '2026-06-16T00:11:25.086Z', 'Match Tactical Preparation', 'Starting XI', 'Sore', '15:30 - 17:30', '2026-06-12T17:11:25.527Z', NULL, NULL) ON CONFLICT DO NOTHING;
 COMMIT;
 
 -- Table: workload_records (310 rows)

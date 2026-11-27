@@ -11,7 +11,8 @@ const getTeamId = (req) => req.query.teamId || (req.user.teams && req.user.teams
 // Get schedules for team
 router.get("/", async (req, res) => {
   try {
-    const result = await pool.query("SELECT * FROM team_schedules WHERE team_id = $1 AND deleted_at IS NULL ORDER BY date ASC", [(req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null))]);
+    const targetTeamId = req.query.teamId ? parseInt(req.query.teamId) : (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : 1);
+    const result = await pool.query("SELECT * FROM team_schedules WHERE team_id = $1 AND deleted_at IS NULL ORDER BY date ASC", [targetTeamId]);
     res.json(result.rows);
   } catch (error) {
     console.error(error);

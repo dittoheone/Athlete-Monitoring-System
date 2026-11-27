@@ -25,12 +25,13 @@ router.post("/login", validateLogin, async (req, res) => {
         COALESCE(
           json_agg(
             json_build_object('id', t.id, 'name', t.name)
+            ORDER BY t.id ASC
           ) FILTER (WHERE t.id IS NOT NULL), 
           '[]'
         ) as teams
       FROM users u 
       LEFT JOIN user_teams ut ON u.id = ut.user_id
-      LEFT JOIN teams t ON ut.team_id = t.id 
+      LEFT JOIN teams t ON ut.team_id = t.id AND t.deleted_at IS NULL
       WHERE u.email = $1
       GROUP BY u.id
     `,
@@ -42,6 +43,11 @@ router.post("/login", validateLogin, async (req, res) => {
       logger.warn(`Login failed - user not found: ${email}`);
       await logActivity(null, `Gagal Login (User Not Found: ${email})`, "Keamanan", "Gagal", req.ip);
       return res.status(401).json({ error: "Invalid credentials" });
+    }
+
+    if (user.role === 'admin' && (!user.teams || user.teams.length === 0)) {
+      const allTeamsRes = await pool.query("SELECT id, name FROM teams WHERE deleted_at IS NULL ORDER BY id ASC");
+      user.teams = allTeamsRes.rows;
     }
 
     // Verify password
@@ -389,6 +395,42 @@ router.put("/profile", authenticateToken, async (req, res) => {
   } catch (error) {
     logger.error("Profile update error:", error);
     res.status(500).json({ error: "Failed to update profile" });
+  }
+});
+
+// Get current authenticated user profile & teams
+router.get("/me", authenticateToken, async (req, res) => {
+  try {
+    const userResult = await pool.query(
+      `
+      SELECT u.id, u.name, u.email, u.role, u.photo_url, u.theme, u.requires_password_change,
+        COALESCE(
+          json_agg(
+            json_build_object('id', t.id, 'name', t.name)
+            ORDER BY t.id ASC
+          ) FILTER (WHERE t.id IS NOT NULL), 
+          '[]'
+        ) as teams
+      FROM users u 
+      LEFT JOIN user_teams ut ON u.id = ut.user_id
+      LEFT JOIN teams t ON ut.team_id = t.id AND t.deleted_at IS NULL
+      WHERE u.id = $1
+      GROUP BY u.id
+    `,
+      [req.user.id]
+    );
+    const user = userResult.rows[0];
+    if (!user) {
+      return res.status(404).json({ error: "User not found" });
+    }
+    if (user.role === 'admin' && (!user.teams || user.teams.length === 0)) {
+      const allTeamsRes = await pool.query("SELECT id, name FROM teams WHERE deleted_at IS NULL ORDER BY id ASC");
+      user.teams = allTeamsRes.rows;
+    }
+    res.json({ user });
+  } catch (error) {
+    logger.error("Get /me error:", error);
+    res.status(500).json({ error: "Failed to fetch user" });
   }
 });
 

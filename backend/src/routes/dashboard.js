@@ -222,12 +222,11 @@ router.get("/athlete/:athleteId/mental", async (req, res) => {
       `
       SELECT a.id, a.date
       FROM assessments a
-      JOIN athletes ath ON a.athlete_id = ath.id
-      WHERE a.athlete_id = $1 AND ath.team_id = $2
+      WHERE a.athlete_id = $1
       ORDER BY a.date DESC
       LIMIT 1
     `,
-      [athleteId, (req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null))]
+      [athleteId]
     );
 
     const latestAssessment = latestAssessmentResult.rows[0];
@@ -273,12 +272,11 @@ router.get("/athlete/:athleteId/sleep", async (req, res) => {
       `
       SELECT a.id, a.date
       FROM assessments a
-      JOIN athletes ath ON a.athlete_id = ath.id
-      WHERE a.athlete_id = $1 AND ath.team_id = $2
+      WHERE a.athlete_id = $1
       ORDER BY a.date DESC
       LIMIT 1
     `,
-      [athleteId, (req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null))]
+      [athleteId]
     );
     
     const latestAssessment = latestAssessmentResult.rows[0];
@@ -334,12 +332,11 @@ router.get("/athlete/:athleteId/erp", async (req, res) => {
       `
       SELECT a.id, a.date
       FROM assessments a
-      JOIN athletes ath ON a.athlete_id = ath.id
-      WHERE a.athlete_id = $1 AND ath.team_id = $2
+      WHERE a.athlete_id = $1
       ORDER BY a.date DESC
       LIMIT 1
     `,
-      [athleteId, (req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null))]
+      [athleteId]
     );
 
     const latestAssessment = latestAssessmentResult.rows[0];
@@ -375,7 +372,9 @@ router.get("/athlete/:athleteId/erp", async (req, res) => {
 router.get("/team/overview", async (req, res) => {
   try {
     const { getTeamOverview } = require("../database/queries");
-    const athletes = await getTeamOverview((req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null)));
+    const requestedTeamId = req.query.teamId ? parseInt(req.query.teamId) : null;
+    const teamId = requestedTeamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : 1);
+    const athletes = await getTeamOverview(teamId);
 
     // Get status distribution
     const statusCounts = {

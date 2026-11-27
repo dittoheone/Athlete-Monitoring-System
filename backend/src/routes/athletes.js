@@ -23,12 +23,12 @@ router.get("/", async (req, res) => {
     let teamId;
     if (requestedTeamId) {
       const isAuthorized = req.user.teams && req.user.teams.some(t => t.id === requestedTeamId);
-      if (!isAuthorized && req.user.role !== 'superadmin') {
+      if (!isAuthorized && req.user.role !== 'superadmin' && req.user.role !== 'admin') {
         return res.status(403).json({ error: "Access denied to this team" });
       }
       teamId = requestedTeamId;
     } else {
-      teamId = req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null;
+      teamId = req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : (req.user.role === 'admin' ? 1 : null);
     }
 
     if (!teamId) {
@@ -73,15 +73,22 @@ router.get("/:id", async (req, res) => {
       SELECT a.*, t.name as team_name
       FROM athletes a
       JOIN teams t ON a.team_id = t.id
-      WHERE a.id = $1 AND a.team_id = $2 AND a.deleted_at IS NULL
+      WHERE a.id = $1 AND a.deleted_at IS NULL
     `,
-      [req.params.id, (req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null))]
+      [req.params.id]
     );
 
     const athlete = athleteResult.rows[0];
 
     if (!athlete) {
       return res.status(404).json({ error: "Athlete not found" });
+    }
+
+    if (req.user.role !== 'admin' && req.user.role !== 'superadmin') {
+      const isAuthorized = req.user.teams && req.user.teams.some(t => t.id === athlete.team_id);
+      if (!isAuthorized) {
+        return res.status(403).json({ error: "Access denied to this athlete" });
+      }
     }
 
     // Get latest assessment
@@ -117,7 +124,7 @@ router.post("/", async (req, res) => {
     const requestedTeamId = parseInt(req.query.teamId) || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null);
     
     // Authorization check
-    if (!requestedTeamId || (req.user.role !== 'superadmin' && !req.user.teams.some(t => t.id === requestedTeamId))) {
+    if (!requestedTeamId || (req.user.role !== 'superadmin' && req.user.role !== 'admin' && !req.user.teams.some(t => t.id === requestedTeamId))) {
       return res.status(403).json({ error: "Access denied to this team" });
     }
 
@@ -158,16 +165,23 @@ router.put("/:id", async (req, res) => {
     const { name, position, status, photo_url } = req.body;
     const athleteId = req.params.id;
 
-    // Verify athlete belongs to user's team
+    // Verify athlete exists and check tenant authorization
     const athleteResult = await pool.query(
-      "SELECT id FROM athletes WHERE id = $1 AND team_id = $2 AND deleted_at IS NULL",
-      [athleteId, (req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null))]
+      "SELECT id, team_id FROM athletes WHERE id = $1 AND deleted_at IS NULL",
+      [athleteId]
     );
 
     const athlete = athleteResult.rows[0];
 
     if (!athlete) {
       return res.status(404).json({ error: "Athlete not found" });
+    }
+
+    if (req.user.role !== 'admin' && req.user.role !== 'superadmin') {
+      const isAuthorized = req.user.teams && req.user.teams.some(t => t.id === athlete.team_id);
+      if (!isAuthorized) {
+        return res.status(403).json({ error: "Access denied to this athlete" });
+      }
     }
 
     const updates = [];
@@ -216,9 +230,28 @@ router.delete("/:id", async (req, res) => {
 
     const athleteId = req.params.id;
     
+    // Verify athlete exists and check tenant authorization
+    const athleteResult = await pool.query(
+      "SELECT id, team_id FROM athletes WHERE id = $1 AND deleted_at IS NULL",
+      [athleteId]
+    );
+
+    const athlete = athleteResult.rows[0];
+
+    if (!athlete) {
+      return res.status(404).json({ error: "Athlete not found" });
+    }
+
+    if (req.user.role !== 'admin' && req.user.role !== 'superadmin') {
+      const isAuthorized = req.user.teams && req.user.teams.some(t => t.id === athlete.team_id);
+      if (!isAuthorized) {
+        return res.status(403).json({ error: "Access denied to this athlete" });
+      }
+    }
+
     const result = await pool.query(
-      "UPDATE athletes SET deleted_at = NOW(), deleted_by = $1 WHERE id = $2 AND team_id = $3 RETURNING id",
-      [req.user.id, athleteId, (req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null))]
+      "UPDATE athletes SET deleted_at = NOW(), deleted_by = $1 WHERE id = $2 RETURNING id",
+      [req.user.id, athleteId]
     );
 
     if (result.rowCount === 0) {

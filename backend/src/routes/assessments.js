@@ -37,16 +37,28 @@ const METRIC_STRUCTURE = {
 // Get all assessments for an athlete
 router.get("/athlete/:athleteId", async (req, res) => {
   try {
+    const athleteRes = await pool.query("SELECT team_id FROM athletes WHERE id = $1 AND deleted_at IS NULL", [req.params.athleteId]);
+    if (athleteRes.rows.length === 0) {
+      return res.status(404).json({ error: "Athlete not found" });
+    }
+    const athleteTeamId = athleteRes.rows[0].team_id;
+
+    if (req.user.role !== 'admin' && req.user.role !== 'superadmin') {
+      const isAuthorized = req.user.teams && req.user.teams.some(t => t.id === athleteTeamId);
+      if (!isAuthorized) {
+        return res.status(403).json({ error: "Access denied to this athlete" });
+      }
+    }
+
     const assessmentsResult = await pool.query(
       `
       SELECT a.*, u.name as assessor_name
       FROM assessments a
       JOIN users u ON a.user_id = u.id
-      JOIN athletes ath ON a.athlete_id = ath.id
-      WHERE a.athlete_id = $1 AND ath.team_id = $2
+      WHERE a.athlete_id = $1
       ORDER BY a.date DESC
     `,
-      [req.params.athleteId, (req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null))]
+      [req.params.athleteId]
     );
     const assessments = assessmentsResult.rows;
 
@@ -77,19 +89,26 @@ router.get("/:id", async (req, res) => {
   try {
     const assessmentResult = await pool.query(
       `
-      SELECT a.*, u.name as assessor_name, ath.name as athlete_name
+      SELECT a.*, u.name as assessor_name, ath.name as athlete_name, ath.team_id
       FROM assessments a
       JOIN users u ON a.user_id = u.id
       JOIN athletes ath ON a.athlete_id = ath.id
-      WHERE a.id = $1 AND ath.team_id = $2
+      WHERE a.id = $1
     `,
-      [req.params.id, (req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null))]
+      [req.params.id]
     );
 
     const assessment = assessmentResult.rows[0];
 
     if (!assessment) {
       return res.status(404).json({ error: "Assessment not found" });
+    }
+
+    if (req.user.role !== 'admin' && req.user.role !== 'superadmin') {
+      const isAuthorized = req.user.teams && req.user.teams.some(t => t.id === assessment.team_id);
+      if (!isAuthorized) {
+        return res.status(403).json({ error: "Access denied to this assessment" });
+      }
     }
 
     const metricsResult = await pool.query(

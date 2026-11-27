@@ -11,6 +11,7 @@ const getTeamId = (req) => req.query.teamId || (req.user.teams && req.user.teams
 // Get matches for team
 router.get("/", async (req, res) => {
   try {
+    const targetTeamId = req.query.teamId ? parseInt(req.query.teamId) : (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : 1);
     const result = await pool.query(`
       SELECT m.*, 
              ROUND(AVG(s.rating)::numeric, 1) as average_rating,
@@ -20,7 +21,7 @@ router.get("/", async (req, res) => {
       WHERE m.team_id = $1 
       GROUP BY m.id
       ORDER BY m.match_date DESC
-    `, [(req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null))]);
+    `, [targetTeamId]);
     res.json(result.rows);
   } catch (error) {
     console.error(error);

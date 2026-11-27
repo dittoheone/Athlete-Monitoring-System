@@ -12,8 +12,26 @@ const getTeamId = (req) => req.query.teamId || (req.user.teams && req.user.teams
 // Get settings
 router.get("/", async (req, res) => {
   try {
-    const result = await pool.query("SELECT * FROM team_settings WHERE team_id = $1", [(req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null))]);
-    res.json(result.rows[0]);
+    const requestedTeamId = req.query.teamId ? parseInt(req.query.teamId) : null;
+    const teamId = requestedTeamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : 1);
+
+    let result = await pool.query("SELECT * FROM team_settings WHERE team_id = $1", [teamId]);
+    if (result.rows.length === 0) {
+      await pool.query(
+        "INSERT INTO team_settings (team_id, threshold_prima, threshold_underperform, weight_fisik, weight_bia, weight_mental, weight_tidur) VALUES ($1, 85, 70, 0.4, 0.25, 0.2, 0.15) ON CONFLICT DO NOTHING",
+        [teamId]
+      );
+      result = await pool.query("SELECT * FROM team_settings WHERE team_id = $1", [teamId]);
+    }
+
+    res.json(result.rows[0] || {
+      threshold_prima: 85,
+      threshold_underperform: 70,
+      weight_fisik: 0.4,
+      weight_bia: 0.25,
+      weight_mental: 0.2,
+      weight_tidur: 0.15
+    });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Failed to fetch settings" });
@@ -48,7 +66,12 @@ router.put("/", authorizeRole("medis"), async (req, res) => {
 // Get standards
 router.get("/standards", async (req, res) => {
   try {
-    const result = await pool.query("SELECT * FROM team_standards WHERE team_id = $1", [(req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null))]);
+    const requestedTeamId = req.query.teamId ? parseInt(req.query.teamId) : null;
+    const teamId = requestedTeamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : 1);
+    let result = await pool.query("SELECT * FROM team_standards WHERE team_id = $1", [teamId]);
+    if (result.rows.length === 0) {
+      result = await pool.query("SELECT * FROM team_standards WHERE team_id = 1");
+    }
     res.json(result.rows);
   } catch (error) {
     console.error(error);

@@ -60,6 +60,7 @@ exports.getTeamACWRSummary = async (req, res) => {
     if (!teamId && req.user?.teams?.[0]) {
       teamId = req.user.teams[0].id || req.user.teams[0];
     }
+    if (!teamId) teamId = 1;
 
     // Fetch all athletes in team (or all active athletes if no specific team found)
     let athletesRes;
@@ -75,16 +76,36 @@ exports.getTeamACWRSummary = async (req, res) => {
     const date7DaysAgo = new Date(); date7DaysAgo.setDate(today.getDate() - 7);
     const date28DaysAgo = new Date(); date28DaysAgo.setDate(today.getDate() - 28);
 
-    const str7 = date7DaysAgo.toISOString().split('T')[0];
-    const str28 = date28DaysAgo.toISOString().split('T')[0];
-    const strToday = today.toISOString().split('T')[0];
+    let str7 = date7DaysAgo.toISOString().split('T')[0];
+    let str28 = date28DaysAgo.toISOString().split('T')[0];
+    let strToday = today.toISOString().split('T')[0];
 
     // Query workloads in past 28 days for these athletes
-    const workloadsRes = await pool.query(`
+    let workloadsRes = await pool.query(`
       SELECT id, athlete_id, date, workload, completed 
       FROM workload_records 
       WHERE date >= $1 AND date <= $2
     `, [str28, strToday]);
+
+    // If no records found in past 28 days (e.g. database contains historical/seeded data),
+    // calculate ACWR relative to the most recent workload date in DB
+    if (workloadsRes.rows.length === 0) {
+      const maxDateRes = await pool.query('SELECT MAX(date) as max_date FROM workload_records');
+      if (maxDateRes.rows[0]?.max_date) {
+        const refDate = new Date(maxDateRes.rows[0].max_date);
+        const ref7DaysAgo = new Date(refDate); ref7DaysAgo.setDate(refDate.getDate() - 7);
+        const ref28DaysAgo = new Date(refDate); ref28DaysAgo.setDate(refDate.getDate() - 28);
+        str7 = ref7DaysAgo.toISOString().split('T')[0];
+        str28 = ref28DaysAgo.toISOString().split('T')[0];
+        strToday = refDate.toISOString().split('T')[0];
+
+        workloadsRes = await pool.query(`
+          SELECT id, athlete_id, date, workload, completed 
+          FROM workload_records 
+          WHERE date >= $1 AND date <= $2
+        `, [str28, strToday]);
+      }
+    }
 
     const recordsByAthlete = {};
     workloadsRes.rows.forEach(r => {

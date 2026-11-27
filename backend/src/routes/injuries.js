@@ -15,7 +15,8 @@ router.get("/", async (req, res) => {
   try {
     const page = parseInt(req.query.page);
     const limit = parseInt(req.query.limit);
-    const teamId = getTeamId(req);
+    const requestedTeamId = req.query.teamId ? parseInt(req.query.teamId) : null;
+    const teamId = requestedTeamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : 1);
 
     let query = `
       SELECT i.*, a.name as athlete_name 

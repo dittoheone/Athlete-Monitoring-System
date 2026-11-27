@@ -408,11 +408,17 @@ async function insertSampleData(client) {
     [pelatihId, teamId]
   );
   
-  await client.query(
+  const adminRes = await client.query(
     `INSERT INTO users (name, email, password, role) 
-     VALUES ($1, $2, $3, $4)`,
+     VALUES ($1, $2, $3, $4) RETURNING id`,
     ['Admin Super', 'admin@test.com', hashedPassword, 'admin']
   );
+  if (adminRes.rows[0]?.id) {
+    await client.query(
+      `INSERT INTO user_teams (user_id, team_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+      [adminRes.rows[0].id, teamId]
+    );
+  }
   
   // Insert sample athletes if not exists
   const athleteCount = await client.query('SELECT COUNT(*) as count FROM athletes WHERE team_id = $1', [teamId]);

@@ -2,15 +2,18 @@ const { pool } = require("./init");
 
 // Athlete queries
 const getAthleteById = async (athleteId, teamId) => {
-  const result = await pool.query(
-    `
-      SELECT a.*, t.name as team_name
-      FROM athletes a
-      JOIN teams t ON a.team_id = t.id
-      WHERE a.id = $1 AND a.team_id = $2 AND a.deleted_at IS NULL
-    `,
-    [athleteId, teamId]
-  );
+  let query = `
+    SELECT a.*, t.name as team_name
+    FROM athletes a
+    JOIN teams t ON a.team_id = t.id
+    WHERE a.id = $1 AND a.deleted_at IS NULL
+  `;
+  const params = [athleteId];
+  if (teamId) {
+    query += ` AND a.team_id = $2`;
+    params.push(teamId);
+  }
+  const result = await pool.query(query, params);
   return result.rows[0];
 };
 
@@ -383,6 +386,7 @@ const getLatestSleepAssessment = async (athleteId, teamId) => {
 };
 
 const getTeamOverview = async (teamId) => {
+  const targetTeamId = teamId || 1;
   const result = await pool.query(
     `
       SELECT 
@@ -391,7 +395,7 @@ const getTeamOverview = async (teamId) => {
       WHERE team_id = $1 AND deleted_at IS NULL
       ORDER BY name
     `,
-    [teamId]
+    [targetTeamId]
   );
   
   const athletes = result.rows;

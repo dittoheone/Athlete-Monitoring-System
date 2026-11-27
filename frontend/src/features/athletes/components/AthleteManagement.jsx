@@ -161,12 +161,13 @@ export default function AthleteManagement() {
     );
   }
 
-  const filteredAthletes = athletes?.filter(athlete => {
+  const athleteList = Array.isArray(athletes) ? athletes : (athletes?.data || []);
+  const filteredAthletes = athleteList.filter(athlete => {
     const matchSearch = athlete.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
                         athlete.position.toLowerCase().includes(searchTerm.toLowerCase());
     const matchStatus = filterStatus === "Semua" || athlete.status === filterStatus;
     return matchSearch && matchStatus;
-  }) || [];
+  });
 
   return (
     <div className="max-w-7xl mx-auto font-sans space-y-6">

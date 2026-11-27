@@ -19,12 +19,36 @@ export function AuthProvider({ children }) {
       try {
         const parsedUser = JSON.parse(savedUser);
         setUser(parsedUser);
-        const savedTeamId = localStorage.getItem("activeTeamId");
-        if (savedTeamId) {
-          setActiveTeamId(savedTeamId);
+        let savedTeamId = localStorage.getItem("activeTeamId");
+        if (savedTeamId === "undefined" || savedTeamId === "null" || !savedTeamId) {
+          savedTeamId = null;
+        }
+
+        const validTeam = parsedUser.teams?.find(t => String(t.id) === String(savedTeamId));
+        if (validTeam) {
+          setActiveTeamId(validTeam.id);
         } else if (parsedUser.teams && parsedUser.teams.length > 0) {
           setActiveTeamId(parsedUser.teams[0].id);
+          localStorage.setItem("activeTeamId", parsedUser.teams[0].id);
         }
+
+        // Fetch fresh user profile & teams in background
+        authAPI.getMe().then(res => {
+          if (res.data?.user) {
+            const freshUser = res.data.user;
+            setUser(freshUser);
+            localStorage.setItem("user", JSON.stringify(freshUser));
+            
+            const currentSavedId = localStorage.getItem("activeTeamId");
+            const hasValidCurrent = freshUser.teams?.some(t => String(t.id) === String(currentSavedId));
+            if (!hasValidCurrent && freshUser.teams && freshUser.teams.length > 0) {
+              setActiveTeamId(freshUser.teams[0].id);
+              localStorage.setItem("activeTeamId", freshUser.teams[0].id);
+            }
+          }
+        }).catch(err => {
+          console.warn("Failed to refresh user profile:", err.message);
+        });
       } catch (error) {
         console.error("Failed to parse saved user:", error);
         localStorage.removeItem("token");
@@ -47,6 +71,9 @@ export function AuthProvider({ children }) {
       if (userData.teams && userData.teams.length > 0) {
         setActiveTeamId(userData.teams[0].id);
         localStorage.setItem("activeTeamId", userData.teams[0].id);
+      } else {
+        setActiveTeamId(null);
+        localStorage.removeItem("activeTeamId");
       }
 
       return { success: true };
@@ -65,6 +92,9 @@ export function AuthProvider({ children }) {
     if (userData.teams && userData.teams.length > 0) {
       setActiveTeamId(userData.teams[0].id);
       localStorage.setItem("activeTeamId", userData.teams[0].id);
+    } else {
+      setActiveTeamId(null);
+      localStorage.removeItem("activeTeamId");
     }
   };
 

@@ -20,13 +20,14 @@ teamRouter.get("/", async (req, res) => {
 // Get user's team details
 teamRouter.get("/my-team", async (req, res) => {
   try {
-    const team = await queries.getTeamById((req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null)));
+    const targetTeamId = req.query.teamId ? parseInt(req.query.teamId) : (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : 1);
+    const team = await queries.getTeamById(targetTeamId);
     if (!team) {
       return res.status(404).json({ error: "Team not found" });
     }
 
-    const members = await queries.getTeamMembers((req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null)));
-    const athleteCount = await queries.getTeamAthleteCount((req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null)));
+    const members = await queries.getTeamMembers(targetTeamId);
+    const athleteCount = await queries.getTeamAthleteCount(targetTeamId);
 
     res.json({
       ...team,
@@ -42,7 +43,8 @@ teamRouter.get("/my-team", async (req, res) => {
 // Get team overview for dashboard
 teamRouter.get("/overview", async (req, res) => {
   try {
-    const athletes = await queries.getTeamOverview((req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null)));
+    const targetTeamId = req.query.teamId ? parseInt(req.query.teamId) : (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : 1);
+    const athletes = await queries.getTeamOverview(targetTeamId);
 
     // Get status distribution
     const statusCounts = {
