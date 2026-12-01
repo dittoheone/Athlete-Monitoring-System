@@ -408,10 +408,11 @@ async function seedFromSqlFileIfFresh(client) {
     const assessmentCount = parseInt(assessmentsRes.rows[0].count, 10);
     const metricCount = parseInt(metricsRes.rows[0].count, 10);
 
-    // Seed if DB is completely empty OR only contains the minimal 4-athlete initSampleData skeleton
+    // Seed if DB is completely empty, only has 4-athlete skeleton, OR assessments exist with 0 metrics (failed prior import)
     const isFreshOrSkeletonOnly =
       userCount === 0 ||
-      (userCount <= 3 && athleteCount <= 4 && assessmentCount === 0 && metricCount === 0);
+      (userCount <= 3 && athleteCount <= 4 && assessmentCount === 0 && metricCount === 0) ||
+      (assessmentCount > 0 && metricCount === 0);
 
     if (!isFreshOrSkeletonOnly) {
       logger.info(`✓ Existing PostgreSQL data preserved (${athleteCount} athletes, ${assessmentCount} assessments, ${metricCount} metrics)`);
