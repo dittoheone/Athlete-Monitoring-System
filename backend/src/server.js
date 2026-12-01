@@ -147,6 +147,7 @@ app.get("/api/health", async (req, res) => {
     message: "Server is running", 
     database: dbConnected ? 'connected' : 'disconnected',
     bootId: SERVER_BOOT_ID,
+    buildTag: "2026-12-01-postgres-fix",
     timestamp: new Date().toISOString() 
   });
 });

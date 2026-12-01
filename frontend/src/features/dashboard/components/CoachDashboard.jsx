@@ -240,28 +240,41 @@ export default function Dashboard() {
       {/* Stats Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div 
-          onClick={() => navigate(`${rolePrefix}/matches`)}
+          onClick={() => navigate(isMedis ? "/medis/athletes" : "/coach/athletes", { state: { filterStatus: "Prima" } })}
           className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 p-4 sm:p-5 flex items-center justify-between hover:-translate-y-1 hover:shadow-xl transition-all duration-300 cursor-pointer"
         >
           <div>
-            <p className="text-xs font-semibold text-gray-500 dark:text-gray-200 mb-1">Total Pertandingan</p>
-            <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">{matches.length}</p>
+            <p className="text-xs font-semibold text-gray-500 dark:text-gray-200 mb-1">Status Prima</p>
+            <p className="text-xl sm:text-2xl font-bold text-green-600 dark:text-green-400">{teamStats?.statusDistribution?.Prima ?? 0}</p>
           </div>
-          <div className="w-10 h-10 sm:w-12 sm:h-12 bg-blue-50 dark:bg-blue-900/30 rounded-xl flex items-center justify-center shrink-0">
-            <Trophy className="w-5 h-5 sm:w-6 sm:h-6 text-blue-600 dark:text-blue-400" />
+          <div className="w-10 h-10 sm:w-12 sm:h-12 bg-green-50 dark:bg-green-900/30 rounded-xl flex items-center justify-center shrink-0">
+            <CheckCircle2 className="w-5 h-5 sm:w-6 sm:h-6 text-green-600 dark:text-green-400" />
           </div>
         </div>
 
         <div 
-          onClick={() => navigate(isMedis ? "/medis/recommendations" : "/coach/performance")}
+          onClick={() => navigate(isMedis ? "/medis/athletes" : "/coach/athletes", { state: { filterStatus: "Fit" } })}
           className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 p-4 sm:p-5 flex items-center justify-between hover:-translate-y-1 hover:shadow-xl transition-all duration-300 cursor-pointer"
         >
           <div>
-            <p className="text-xs font-semibold text-gray-500 dark:text-gray-200 mb-1">Rata-rata Rating</p>
-            <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">{overallAvgRating}</p>
+            <p className="text-xs font-semibold text-gray-500 dark:text-gray-200 mb-1">Status Fit</p>
+            <p className="text-xl sm:text-2xl font-bold text-blue-600 dark:text-blue-400">{teamStats?.statusDistribution?.Fit ?? 0}</p>
           </div>
-          <div className="w-10 h-10 sm:w-12 sm:h-12 bg-yellow-50 dark:bg-yellow-900/30 rounded-xl flex items-center justify-center shrink-0">
-            <Star className="w-5 h-5 sm:w-6 sm:h-6 text-yellow-500 dark:text-yellow-400" />
+          <div className="w-10 h-10 sm:w-12 sm:h-12 bg-blue-50 dark:bg-blue-900/30 rounded-xl flex items-center justify-center shrink-0">
+            <Activity className="w-5 h-5 sm:w-6 sm:h-6 text-blue-600 dark:text-blue-400" />
+          </div>
+        </div>
+
+        <div 
+          onClick={() => navigate(isMedis ? "/medis/athletes" : "/coach/athletes", { state: { filterStatus: "Underperform" } })}
+          className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 p-4 sm:p-5 flex items-center justify-between hover:-translate-y-1 hover:shadow-xl transition-all duration-300 cursor-pointer"
+        >
+          <div>
+            <p className="text-xs font-semibold text-gray-500 dark:text-gray-200 mb-1">Status Underperform</p>
+            <p className="text-xl sm:text-2xl font-bold text-orange-600 dark:text-orange-400">{teamStats?.statusDistribution?.Underperform ?? 0}</p>
+          </div>
+          <div className="w-10 h-10 sm:w-12 sm:h-12 bg-orange-50 dark:bg-orange-900/30 rounded-xl flex items-center justify-center shrink-0">
+            <TrendingUp className="w-5 h-5 sm:w-6 sm:h-6 text-orange-600 dark:text-orange-400" />
           </div>
         </div>
 
@@ -270,25 +283,11 @@ export default function Dashboard() {
           className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 p-4 sm:p-5 flex items-center justify-between hover:-translate-y-1 hover:shadow-xl transition-all duration-300 cursor-pointer"
         >
           <div>
-            <p className="text-xs font-semibold text-gray-500 dark:text-gray-200 mb-1">Pemain Cedera</p>
+            <p className="text-xs font-semibold text-gray-500 dark:text-gray-200 mb-1">Status Cedera</p>
             <p className="text-xl sm:text-2xl font-bold text-red-600 dark:text-red-400">{injuredCount}</p>
           </div>
           <div className="w-10 h-10 sm:w-12 sm:h-12 bg-red-50 dark:bg-red-900/30 rounded-xl flex items-center justify-center shrink-0">
             <AlertCircle className="w-5 h-5 sm:w-6 sm:h-6 text-red-600 dark:text-red-400" />
-          </div>
-        </div>
-
-        <div 
-          onClick={() => navigate(`${rolePrefix}/training`)}
-          className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 p-4 sm:p-5 flex items-center justify-between hover:-translate-y-1 hover:shadow-xl transition-all duration-300 cursor-pointer"
-        >
-          <div>
-            <p className="text-xs font-semibold text-gray-500 dark:text-gray-200 mb-1">Jadwal Terdekat</p>
-            <p className="text-sm font-bold text-gray-900 dark:text-white mt-0.5 truncate max-w-[120px] sm:max-w-none">{nearestSchedule ? nearestSchedule.title : "Tidak Ada"}</p>
-            <p className="text-[11px] text-gray-500 dark:text-gray-200">{nearestSchedule ? new Date(nearestSchedule.date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) : "-"}</p>
-          </div>
-          <div className="w-10 h-10 sm:w-12 sm:h-12 bg-purple-50 dark:bg-purple-900/30 rounded-xl flex items-center justify-center shrink-0">
-            <Calendar className="w-5 h-5 sm:w-6 sm:h-6 text-purple-600 dark:text-purple-400" />
           </div>
         </div>
       </div>
