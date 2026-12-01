@@ -96,9 +96,26 @@ export default function AthleteDetail({ athleteId: propAthleteId, onBack }) {
   const assignedPrograms = programsRes?.data ? programsRes.data.filter(p => p.athlete_id === parseInt(athleteId)) : [];
   const loading = loadingAthlete || loadingAssessments || loadingRecommendations || loadingPhysical || loadingPrograms;
 
-  const getLatestDate = (category) => {
+  const getLatestDate = (kind) => {
     if (!assessments || assessments.length === 0) return athlete?.last_assessment_date;
-    const filtered = assessments.filter(a => a.metrics && a.metrics.some(m => m.metric_category === category));
+    const filtered = assessments.filter((a) => {
+      if (!a.metrics || a.metrics.length === 0) return false;
+      if (kind === 'tidur') {
+        return a.metrics.some((m) => {
+          const n = (m.metric_name || '').toLowerCase();
+          return n.includes('tidur') || n.includes('sleep');
+        });
+      }
+      if (kind === 'mental') {
+        return a.metrics.some((m) => {
+          const n = (m.metric_name || '').toLowerCase();
+          const c = (m.metric_category || '').toLowerCase();
+          return (c.includes('mental') && !n.includes('tidur') && !n.includes('sleep')) ||
+            n.includes('motivasi') || n.includes('fokus') || n.includes('percaya') || n.includes('stres');
+        });
+      }
+      return a.metrics.some((m) => m.metric_category === kind);
+    });
     return filtered.length > 0 ? filtered[0].date : athlete?.last_assessment_date;
   };
 
@@ -318,13 +335,13 @@ export default function AthleteDetail({ athleteId: propAthleteId, onBack }) {
           <div className="bg-green-50 dark:bg-green-900/50 p-3 rounded-xl flex flex-col items-center justify-center text-center">
             <span className="text-xs text-green-600 dark:text-green-400 font-semibold uppercase tracking-wider mb-1">Data Tidur Terakhir</span>
             <span className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white">
-              {getLatestDate('Mental & Tidur') ? new Date(getLatestDate('Mental & Tidur')).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : "-"}
+              {getLatestDate('tidur') ? new Date(getLatestDate('tidur')).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : "-"}
             </span>
           </div>
           <div className="bg-purple-50/50 dark:bg-purple-900/30 p-3 rounded-xl flex flex-col items-center justify-center text-center">
             <span className="text-xs text-purple-600 dark:text-purple-400 font-semibold uppercase tracking-wider mb-1">Data Mental Terakhir</span>
             <span className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white">
-              {getLatestDate('Mental & Tidur') ? new Date(getLatestDate('Mental & Tidur')).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : "-"}
+              {getLatestDate('mental') ? new Date(getLatestDate('mental')).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : "-"}
             </span>
           </div>
         </div>
@@ -626,13 +643,13 @@ export default function AthleteDetail({ athleteId: propAthleteId, onBack }) {
                       <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} />
                       <Tooltip
                         labelFormatter={(date) => new Date(date).toLocaleDateString('id-ID')}
-                        formatter={(value, name) => {
+                        formatter={(value, name, props) => {
                           if (name.includes("_change") || name.includes("_raw")) return null;
                           const changeName = `${name}_change`;
                           const rawName = `${name}_raw`;
-                          const dataPoint = performanceChartData.find(d => d[name] === value);
-                          const change = dataPoint?.[changeName];
-                          const rawVal = dataPoint?.[rawName] || value;
+                          const pointPayload = props?.payload || performanceChartData.find(d => d[name] === value);
+                          const change = pointPayload?.[changeName];
+                          const rawVal = pointPayload?.[rawName] ?? value;
                           return [
                             `${rawVal} ${change ? `(${change > 0 ? "+" : ""}${change}%)` : ""}`,
                             name,

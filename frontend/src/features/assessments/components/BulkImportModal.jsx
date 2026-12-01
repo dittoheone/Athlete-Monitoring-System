@@ -1,11 +1,56 @@
 import { useState, useRef } from "react";
 import { X, Upload, Download, FileSpreadsheet, CheckCircle2, AlertTriangle, XCircle, ArrowRight, Loader2 } from "lucide-react";
 import * as XLSX from "xlsx";
-import axios from "axios";
+import api from "../../../services/api";
+import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "../../../hooks/useToast";
+
+const parseNumericCell = (val) => {
+  if (val === undefined || val === null || String(val).trim() === "") return undefined;
+  const num = Number(val);
+  return isNaN(num) ? NaN : num;
+};
+
+const parseExcelDate = (rawDate) => {
+  if (rawDate === undefined || rawDate === null || rawDate === "") return "";
+  if (typeof rawDate === "number" && !isNaN(rawDate)) {
+    const utcDays = Math.floor(rawDate - 25569);
+    const d = new Date(utcDays * 86400 * 1000);
+    return !isNaN(d.getTime()) ? d.toISOString().split("T")[0] : "";
+  }
+  const str = String(rawDate).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
+  const parsed = new Date(str);
+  return !isNaN(parsed.getTime()) ? parsed.toISOString().split("T")[0] : "";
+};
+
+const BULK_METRIC_GROUPS = {
+  "Fisik & BIA": [
+    "Kecepatan (Sprint 30m) (Detik)",
+    "Kekuatan (1RM Squat) (Kg)",
+    "Daya Tahan (VO2 Max) (mL/kg/min)",
+    "Kelincahan (Illinois) (Detik)",
+    "Keseimbangan (Y-Balance) (Cm)",
+    "InBody Score (0-100)",
+    "Body Fat % (Opsional)"
+  ],
+  "Mental & Tidur": [
+    "Durasi Tidur (Jam)",
+    "Kualitas Tidur (1-10)",
+    "Motivasi (1-10)",
+    "Fokus (1-10)",
+    "Kepercayaan Diri (1-10)",
+    "Tingkat Stres (1-10)"
+  ],
+  "ERP": [
+    "RPE (Intensitas Latihan) (1-10)",
+    "Nyeri Otot (Soreness) (1-10)"
+  ]
+};
 
 export default function BulkImportModal({ isOpen, onClose, onSuccess, athletes = [] }) {
   const { addToast } = useToast();
+  const queryClient = useQueryClient();
   const [file, setFile] = useState(null);
   const [parsedData, setParsedData] = useState([]);
   const [validationResults, setValidationResults] = useState([]);
@@ -124,7 +169,8 @@ export default function BulkImportModal({ isOpen, onClose, onSuccess, athletes =
   const validateRows = (rows) => {
     const results = rows.map((row, index) => {
       const athleteId = row["ID Atlet"] || row["id_atlet"] || row["id"];
-      const date = row["Tanggal (YYYY-MM-DD)"] || row["tanggal"] || row["date"];
+      const rawDate = row["Tanggal (YYYY-MM-DD)"] || row["tanggal"] || row["date"];
+      const date = parseExcelDate(rawDate);
       const name = row["Nama Atlet (Referensi)"] || row["nama"] || `Atlet ID ${athleteId}`;
 
       const errors = [];
@@ -133,14 +179,40 @@ export default function BulkImportModal({ isOpen, onClose, onSuccess, athletes =
       if (!athleteId) errors.push("ID Atlet kosong");
       if (!date) errors.push("Tanggal kosong atau tidak valid");
 
-      const vo2 = parseFloat(row["Daya Tahan (VO2 Max) (mL/kg/min)"]);
-      if (!isNaN(vo2) && (vo2 > 85 || vo2 < 20)) warnings.push(`VO2 Max ekstrim (${vo2})`);
+      const readMetric = (metricName) => {
+        if (metricName.includes("VO2 Max") && row[metricName] === undefined) {
+          return parseNumericCell(row["Daya Tahan (VO₂ Max) (mL/kg/min)"]);
+        }
+        return parseNumericCell(row[metricName]);
+      };
 
-      const sprint = parseFloat(row["Kecepatan (Sprint 30m) (Detik)"]);
-      if (!isNaN(sprint) && (sprint < 3.0 || sprint > 10.0)) warnings.push(`Sprint ekstrim (${sprint}s)`);
+      let filledMetrics = 0;
+      Object.values(BULK_METRIC_GROUPS).flat().forEach((metricName) => {
+        const val = readMetric(metricName);
+        if (val === undefined) return;
+        if (isNaN(val)) {
+          errors.push(`Nilai '${metricName}' tidak valid`);
+          return;
+        }
+        filledMetrics++;
+        const lower = metricName.toLowerCase();
+        if ((lower.includes("inbody") || lower.includes("fat") || lower.includes("%")) && (val < 0 || val > 100)) {
+          errors.push(`${metricName} harus 0-100 (${val})`);
+        }
+        if (lower.includes("(1-10)") && (val < 1 || val > 10)) {
+          errors.push(`${metricName} harus 1-10 (${val})`);
+        }
+      });
 
-      const rpe = parseFloat(row["RPE (Intensitas Latihan) (1-10)"]);
-      if (!isNaN(rpe) && (rpe < 1 || rpe > 10)) errors.push(`RPE harus 1-10 (${rpe})`);
+      if (filledMetrics === 0) {
+        errors.push("Minimal satu nilai metrik harus diisi");
+      }
+
+      const vo2 = readMetric("Daya Tahan (VO2 Max) (mL/kg/min)");
+      if (vo2 !== undefined && !isNaN(vo2) && (vo2 > 85 || vo2 < 20)) warnings.push(`VO2 Max ekstrim (${vo2})`);
+
+      const sprint = readMetric("Kecepatan (Sprint 30m) (Detik)");
+      if (sprint !== undefined && !isNaN(sprint) && (sprint < 3.0 || sprint > 10.0)) warnings.push(`Sprint ekstrim (${sprint}s)`);
 
       let status = "valid";
       if (errors.length > 0) status = "error";
@@ -170,44 +242,49 @@ export default function BulkImportModal({ isOpen, onClose, onSuccess, athletes =
 
     try {
       setImporting(true);
-      const token = localStorage.getItem("token");
 
       const payload = validRows.map((r) => {
         const row = r.rawData;
-        return {
-          athleteId: parseInt(r.athleteId),
-          date: r.date,
-          weight: parseFloat(row["Berat Badan (Kg)"]) || null,
-          notes: row["Catatan"] || "Impor Massal Excel/CSV",
-          metrics: {
-            "Fisik & BIA": {
-              "Kecepatan (Sprint 30m) (Detik)": parseFloat(row["Kecepatan (Sprint 30m) (Detik)"]) || 4.5,
-              "Kekuatan (1RM Squat) (Kg)": parseFloat(row["Kekuatan (1RM Squat) (Kg)"]) || 100,
-              "Daya Tahan (VO2 Max) (mL/kg/min)": parseFloat(row["Daya Tahan (VO2 Max) (mL/kg/min)"]) || 50,
-              "Kelincahan (Illinois) (Detik)": parseFloat(row["Kelincahan (Illinois) (Detik)"]) || 16,
-              "Keseimbangan (Y-Balance) (Cm)": parseFloat(row["Keseimbangan (Y-Balance) (Cm)"]) || 90,
-              "InBody Score (0-100)": parseFloat(row["InBody Score (0-100)"]) || 80,
-              "Body Fat % (Opsional)": parseFloat(row["Body Fat % (Opsional)"]) || 15
-            },
-            "Mental & Tidur": {
-              "Durasi Tidur (Jam)": parseFloat(row["Durasi Tidur (Jam)"]) || 8,
-              "Kualitas Tidur (1-10)": parseFloat(row["Kualitas Tidur (1-10)"]) || 8,
-              "Motivasi (1-10)": parseFloat(row["Motivasi (1-10)"]) || 8,
-              "Fokus (1-10)": parseFloat(row["Fokus (1-10)"]) || 8,
-              "Kepercayaan Diri (1-10)": parseFloat(row["Kepercayaan Diri (1-10)"]) || 8,
-              "Tingkat Stres (1-10)": parseFloat(row["Tingkat Stres (1-10)"]) || 3
-            },
-            "ERP": {
-              "RPE (Intensitas Latihan) (1-10)": parseFloat(row["RPE (Intensitas Latihan) (1-10)"]) || 5,
-              "Nyeri Otot (Soreness) (1-10)": parseFloat(row["Nyeri Otot (Soreness) (1-10)"]) || 2
+        const metrics = {};
+
+        Object.entries(BULK_METRIC_GROUPS).forEach(([catName, fieldList]) => {
+          const catObj = {};
+          fieldList.forEach((metricName) => {
+            const rawVal = metricName.includes("VO2 Max") && row[metricName] === undefined
+              ? row["Daya Tahan (VO₂ Max) (mL/kg/min)"]
+              : row[metricName];
+            const parsed = parseNumericCell(rawVal);
+            if (parsed !== undefined && !isNaN(parsed)) {
+              catObj[metricName] = parsed;
             }
+          });
+          if (Object.keys(catObj).length > 0) {
+            metrics[catName] = catObj;
           }
+        });
+
+        const parsedWeight = parseNumericCell(row["Berat Badan (Kg)"]);
+
+        return {
+          athleteId: parseInt(r.athleteId, 10),
+          date: r.date,
+          weight: parsedWeight !== undefined && !isNaN(parsedWeight) ? parsedWeight : null,
+          notes: row["Catatan"] || "Impor Massal Excel/CSV",
+          metrics
         };
       });
 
-      const res = await axios.post("/api/assessments/bulk-import", { assessments: payload }, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const res = await api.post("/assessments/bulk-import", { assessments: payload });
+
+      queryClient.invalidateQueries({ queryKey: ["assessments"] });
+      queryClient.invalidateQueries({ queryKey: ["athlete"] });
+      queryClient.invalidateQueries({ queryKey: ["athletes"] });
+      queryClient.invalidateQueries({ queryKey: ["medisAthletes"] });
+      queryClient.invalidateQueries({ queryKey: ["teamOverview"] });
+      queryClient.invalidateQueries({ queryKey: ["teamAlerts"] });
+      queryClient.invalidateQueries({ queryKey: ["physical"] });
+      queryClient.invalidateQueries({ queryKey: ["performance"] });
+      queryClient.invalidateQueries({ queryKey: ["recommendations"] });
 
       addToast(`Berhasil mengimpor ${res.data.summary.successCount + res.data.summary.updatedCount} asesmen!`, "success");
       if (onSuccess) onSuccess();

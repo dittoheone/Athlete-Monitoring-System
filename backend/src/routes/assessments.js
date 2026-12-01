@@ -34,6 +34,71 @@ const METRIC_STRUCTURE = {
   ]
 };
 
+const normalizeDateInput = (value) => {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value === "number" && !isNaN(value)) {
+    // Convert Excel serial date (days since 1899-12-30) to YYYY-MM-DD
+    const utcDays = Math.floor(value - 25569);
+    const utcMs = utcDays * 86400 * 1000;
+    const d = new Date(utcMs);
+    if (!isNaN(d.getTime())) return d.toISOString().split("T")[0];
+    return null;
+  }
+  const str = String(value).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+    return str.slice(0, 10);
+  }
+  const parsed = new Date(str);
+  if (!isNaN(parsed.getTime())) {
+    return parsed.toISOString().split("T")[0];
+  }
+  return null;
+};
+
+const validateAndSanitizeMetrics = (metrics) => {
+  if (!metrics || typeof metrics !== "object") {
+    return { error: "Format metrik tidak valid", cleaned: null };
+  }
+
+  const cleaned = {};
+  let metricCount = 0;
+
+  for (const [category, categoryMetrics] of Object.entries(metrics)) {
+    if (!categoryMetrics || typeof categoryMetrics !== "object") continue;
+    const cleanCat = {};
+    for (const [rawMetricName, val] of Object.entries(categoryMetrics)) {
+      if (val === null || val === undefined || String(val).trim() === "") continue;
+      const numVal = Number(val);
+      if (isNaN(numVal)) {
+        return { error: `Nilai untuk metrik '${rawMetricName}' harus berupa angka numerik`, cleaned: null };
+      }
+      const lowerName = rawMetricName.toLowerCase();
+      if (lowerName.includes("inbody") || lowerName.includes("fat") || lowerName.includes("%")) {
+        if (numVal < 0 || numVal > 100) {
+          return { error: `Nilai persentase/skor untuk '${rawMetricName}' harus berada dalam rentang 0–100`, cleaned: null };
+        }
+      }
+      if (lowerName.includes("(1-10)")) {
+        if (numVal < 1 || numVal > 10) {
+          return { error: `Skor untuk '${rawMetricName}' harus berada dalam rentang 1–10`, cleaned: null };
+        }
+      }
+      const metricName = rawMetricName.replace(/₂/g, "2");
+      cleanCat[metricName] = numVal;
+      metricCount++;
+    }
+    if (Object.keys(cleanCat).length > 0) {
+      cleaned[category] = cleanCat;
+    }
+  }
+
+  if (metricCount === 0) {
+    return { error: "Minimal satu nilai metrik yang valid harus diisi", cleaned: null };
+  }
+
+  return { error: null, cleaned };
+};
+
 // Get all assessments for an athlete
 router.get("/athlete/:athleteId", async (req, res) => {
   try {
@@ -56,7 +121,7 @@ router.get("/athlete/:athleteId", async (req, res) => {
       FROM assessments a
       LEFT JOIN users u ON a.user_id = u.id
       WHERE a.athlete_id = $1
-      ORDER BY a.date DESC
+      ORDER BY a.date DESC, a.id DESC
     `,
       [req.params.athleteId]
     );
@@ -70,6 +135,7 @@ router.get("/athlete/:athleteId", async (req, res) => {
         SELECT metric_category, metric_name, value
         FROM assessment_metrics
         WHERE assessment_id = $1
+        ORDER BY id ASC
       `,
         [assessment.id]
       );
@@ -116,6 +182,7 @@ router.get("/:id", async (req, res) => {
       SELECT metric_category, metric_name, value
       FROM assessment_metrics
       WHERE assessment_id = $1
+      ORDER BY id ASC
     `,
       [req.params.id]
     );
@@ -127,42 +194,26 @@ router.get("/:id", async (req, res) => {
   }
 });
 
-// Create assessment (Medical team only)
-router.post("/", authorizeRole("medis"), async (req, res) => {
+// Create or update assessment for date (Medical & Admin)
+router.post("/", authorizeRole("medis", "admin"), async (req, res) => {
   try {
     const { athleteId, date, weight, notes, metrics } = req.body;
+    const normalizedDate = normalizeDateInput(date);
 
-    if (!athleteId || !date || !metrics) {
+    if (!athleteId || !normalizedDate || !metrics) {
       return res
         .status(400)
-        .json({ error: "Athlete ID, date, and metrics required" });
+        .json({ error: "Athlete ID, valid date, and metrics required" });
     }
 
-    // Input Validation per Proposal Section 2.4.1 B.b: reject non-numeric and out-of-bound percentages
-    if (typeof metrics === 'object' && metrics !== null) {
-      for (const [category, categoryMetrics] of Object.entries(metrics)) {
-        if (typeof categoryMetrics === 'object' && categoryMetrics !== null) {
-          for (const [metricName, val] of Object.entries(categoryMetrics)) {
-            if (val === null || val === undefined || val === '') continue;
-            const numVal = Number(val);
-            if (isNaN(numVal)) {
-              return res.status(400).json({ error: `Nilai untuk metrik '${metricName}' harus berupa angka numerik` });
-            }
-            const lowerName = metricName.toLowerCase();
-            if (lowerName.includes('inbody') || lowerName.includes('fat') || lowerName.includes('%')) {
-              if (numVal < 0 || numVal > 100) {
-                return res.status(400).json({ error: `Nilai persentase/skor untuk '${metricName}' harus berada dalam rentang 0–100` });
-              }
-            }
-            if (lowerName.includes('(1-10)')) {
-              if (numVal < 1 || numVal > 10) {
-                return res.status(400).json({ error: `Skor untuk '${metricName}' harus berada dalam rentang 1–10` });
-              }
-            }
-          }
-        }
-      }
+    const { error: validationError, cleaned: sanitizedMetrics } = validateAndSanitizeMetrics(metrics);
+    if (validationError) {
+      return res.status(400).json({ error: validationError });
     }
+
+    const parsedWeight = weight !== null && weight !== undefined && weight !== "" && !isNaN(Number(weight))
+      ? Number(weight)
+      : null;
 
     // Verify athlete exists and user has access to athlete's team
     const athleteResult = await pool.query(
@@ -184,40 +235,51 @@ router.post("/", authorizeRole("medis"), async (req, res) => {
 
     // Check if assessment already exists for this athlete on this date
     const existingAssessmentResult = await pool.query(
-      "SELECT id FROM assessments WHERE athlete_id = $1 AND date = $2",
-      [athleteId, date]
+      "SELECT id FROM assessments WHERE athlete_id = $1 AND date::date = $2::date ORDER BY id DESC LIMIT 1",
+      [athleteId, normalizedDate]
     );
 
     const existingId = existingAssessmentResult.rows[0]?.id;
 
     if (existingId) {
-      // Append metrics to existing assessment
-      for (const [category, categoryMetrics] of Object.entries(metrics)) {
-        for (const [metricName, value] of Object.entries(categoryMetrics)) {
-          // Upsert metric manually
-          await pool.query(
-            "DELETE FROM assessment_metrics WHERE assessment_id = $1 AND metric_category = $2 AND metric_name = $3",
-            [existingId, category, metricName]
-          );
-          await pool.query(
-            `
-            INSERT INTO assessment_metrics (assessment_id, metric_category, metric_name, value)
-            VALUES ($1, $2, $3, $4)
-            `,
-            [existingId, category, metricName, value]
-          );
-        }
-      }
-      
-      // Trigger recalculation of status
       const { calculateAthleteStatus } = require("../database/queries");
       const client = await pool.connect();
       try {
+        await client.query("BEGIN");
+        if (parsedWeight !== null || notes) {
+          await client.query(
+            "UPDATE assessments SET weight_kg = COALESCE($1, weight_kg), notes = COALESCE(NULLIF($2, ''), notes), user_id = $3 WHERE id = $4",
+            [parsedWeight, notes || null, req.user.id, existingId]
+          );
+        }
+
+        // Upsert metrics inside transaction
+        for (const [category, categoryMetrics] of Object.entries(sanitizedMetrics)) {
+          for (const [metricName, value] of Object.entries(categoryMetrics)) {
+            await client.query(
+              "DELETE FROM assessment_metrics WHERE assessment_id = $1 AND metric_category = $2 AND REPLACE(metric_name, '₂', '2') = $3",
+              [existingId, category, metricName]
+            );
+            await client.query(
+              `
+              INSERT INTO assessment_metrics (assessment_id, metric_category, metric_name, value)
+              VALUES ($1, $2, $3, $4)
+              `,
+              [existingId, category, metricName, value]
+            );
+          }
+        }
+
+        // Trigger recalculation of status
         const { status } = await calculateAthleteStatus(athleteId, client);
         await client.query(
           "UPDATE athletes SET status = $1, last_assessment_date = (SELECT MAX(date) FROM assessments WHERE athlete_id = $2) WHERE id = $2",
           [status, athleteId]
         );
+        await client.query("COMMIT");
+      } catch (err) {
+        await client.query("ROLLBACK").catch(() => {});
+        throw err;
       } finally {
         client.release();
       }
@@ -231,10 +293,10 @@ router.post("/", authorizeRole("medis"), async (req, res) => {
     const assessmentId = await createAssessment(
       athleteId,
       req.user.id,
-      date,
-      weight,
+      normalizedDate,
+      parsedWeight,
       notes,
-      metrics
+      sanitizedMetrics
     );
 
     res.status(201).json({
@@ -267,30 +329,60 @@ router.post("/bulk-import", authorizeRole("medis", "coach", "admin", "pelatih"),
     for (let i = 0; i < assessments.length; i++) {
       const item = assessments[i];
       const { athleteId, date, weight, notes = "Impor Massal Excel/CSV", metrics } = item;
+      const normalizedDate = normalizeDateInput(date);
 
-      if (!athleteId || !date || !metrics) {
+      if (!athleteId || !normalizedDate || !metrics) {
         failedCount++;
-        errors.push({ row: i + 1, error: "Missing athleteId, date, or metrics" });
+        errors.push({ row: i + 1, error: "Missing athleteId, valid date, or metrics" });
         continue;
       }
 
-      // Check if athlete exists in team
-      const athRes = await client.query("SELECT id FROM athletes WHERE id = $1 AND deleted_at IS NULL", [athleteId]);
+      const { error: validationError, cleaned: sanitizedMetrics } = validateAndSanitizeMetrics(metrics);
+      if (validationError) {
+        failedCount++;
+        errors.push({ row: i + 1, error: validationError });
+        continue;
+      }
+
+      const parsedWeight = weight !== null && weight !== undefined && weight !== "" && !isNaN(Number(weight))
+        ? Number(weight)
+        : null;
+
+      // Check if athlete exists and belongs to authorized team
+      const athRes = await client.query("SELECT id, team_id FROM athletes WHERE id = $1 AND deleted_at IS NULL", [athleteId]);
       if (athRes.rows.length === 0) {
         failedCount++;
         errors.push({ row: i + 1, error: `Atlet ID ${athleteId} tidak ditemukan` });
         continue;
       }
 
-      // Check existing assessment
-      const existRes = await client.query("SELECT id FROM assessments WHERE athlete_id = $1 AND date = $2", [athleteId, date]);
+      if (req.user.role !== "admin" && req.user.role !== "superadmin") {
+        const isAuthorized = req.user.teams && req.user.teams.some(t => t.id === athRes.rows[0].team_id);
+        if (!isAuthorized) {
+          failedCount++;
+          errors.push({ row: i + 1, error: `Akses ditolak untuk Atlet ID ${athleteId}` });
+          continue;
+        }
+      }
+
+      // Check existing assessment on this date
+      const existRes = await client.query(
+        "SELECT id FROM assessments WHERE athlete_id = $1 AND date::date = $2::date ORDER BY id DESC LIMIT 1",
+        [athleteId, normalizedDate]
+      );
       const existingId = existRes.rows[0]?.id;
 
       if (existingId) {
-        for (const [category, categoryMetrics] of Object.entries(metrics)) {
+        if (parsedWeight !== null || notes) {
+          await client.query(
+            "UPDATE assessments SET weight_kg = COALESCE($1, weight_kg), notes = COALESCE(NULLIF($2, ''), notes) WHERE id = $3",
+            [parsedWeight, notes, existingId]
+          );
+        }
+        for (const [category, categoryMetrics] of Object.entries(sanitizedMetrics)) {
           for (const [metricName, value] of Object.entries(categoryMetrics)) {
             await client.query(
-              "DELETE FROM assessment_metrics WHERE assessment_id = $1 AND metric_category = $2 AND metric_name = $3",
+              "DELETE FROM assessment_metrics WHERE assessment_id = $1 AND metric_category = $2 AND REPLACE(metric_name, '₂', '2') = $3",
               [existingId, category, metricName]
             );
             await client.query(
@@ -304,11 +396,11 @@ router.post("/bulk-import", authorizeRole("medis", "coach", "admin", "pelatih"),
         // Create new assessment
         const insertAssRes = await client.query(
           "INSERT INTO assessments (athlete_id, user_id, date, weight_kg, notes) VALUES ($1, $2, $3, $4, $5) RETURNING id",
-          [athleteId, req.user.id, date, weight || null, notes]
+          [athleteId, req.user.id, normalizedDate, parsedWeight, notes]
         );
         const newId = insertAssRes.rows[0].id;
 
-        for (const [category, categoryMetrics] of Object.entries(metrics)) {
+        for (const [category, categoryMetrics] of Object.entries(sanitizedMetrics)) {
           for (const [metricName, value] of Object.entries(categoryMetrics)) {
             await client.query(
               "INSERT INTO assessment_metrics (assessment_id, metric_category, metric_name, value) VALUES ($1, $2, $3, $4)",
@@ -340,7 +432,7 @@ router.post("/bulk-import", authorizeRole("medis", "coach", "admin", "pelatih"),
       }
     });
   } catch (error) {
-    await client.query("ROLLBACK");
+    await client.query("ROLLBACK").catch(() => {});
     console.error("Bulk import error:", error);
     res.status(500).json({ error: "Gagal memproses impor massal" });
   } finally {

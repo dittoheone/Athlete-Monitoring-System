@@ -189,6 +189,10 @@ export default function RecommendationManager() {
   const METRIC_OPTIONS = metricsData 
     ? Object.values(metricsData).flat() 
     : [];
+  const selectOptions =
+    formData.metricName && !METRIC_OPTIONS.includes(formData.metricName)
+      ? [formData.metricName, ...METRIC_OPTIONS]
+      : METRIC_OPTIONS;
 
   return (
     <div className="max-w-7xl mx-auto font-sans space-y-6">
@@ -201,7 +205,7 @@ export default function RecommendationManager() {
           onClick={() => {
             setEditingId(null);
             setFormData({
-              metricName: "InBody Score",
+              metricName: "InBody Score (0-100)",
               operator: "<",
               value: "70",
               priority: "2",
@@ -236,7 +240,7 @@ export default function RecommendationManager() {
                       onChange={(e) => handleInputChange("metricName", e.target.value)}
                       className="w-full px-3 py-2 border border-gray-200 dark:border-slate-600 rounded-md text-sm focus:outline-none focus:border-blue-500 bg-white dark:bg-slate-800 dark:text-white"
                     >
-                      {METRIC_OPTIONS.map(opt => (
+                      {selectOptions.map(opt => (
                         <option key={opt} value={opt}>{opt}</option>
                       ))}
                     </select>
@@ -369,7 +373,11 @@ export default function RecommendationManager() {
                         </td>
                         <td className="px-6 py-4 text-center">
                           <div className="flex items-center justify-center space-x-2">
-                            <button className="text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:bg-blue-900/30 p-1.5 rounded transition-colors" title="Edit">
+                            <button
+                              onClick={() => handleEdit(rule)}
+                              className="text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:bg-blue-900/30 p-1.5 rounded transition-colors"
+                              title="Edit"
+                            >
                               <Edit2 className="w-4 h-4" />
                             </button>
                             <button 

@@ -170,6 +170,8 @@ if (frontendDistPath) {
     setHeaders: (res, filePath) => {
       if (filePath.endsWith('sw.js') || filePath.endsWith('index.html')) {
         res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
       }
     }
   }));
@@ -177,6 +179,8 @@ if (frontendDistPath) {
   // SPA fallback: any non-API route serves index.html without aggressive caching
   app.get(/^(?!\/api).*/, (req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
     res.sendFile(path.join(frontendDistPath, 'index.html'));
   });
 }

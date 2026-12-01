@@ -368,6 +368,11 @@ async function initializeDatabase() {
     await client.query(`CREATE INDEX IF NOT EXISTS idx_assessment_metrics_lookup ON assessment_metrics(assessment_id, metric_name);`);
     await client.query(`CREATE INDEX IF NOT EXISTS idx_athletes_team_status ON athletes(team_id, status);`);
 
+    // Idempotent data normalization for legacy metric names / categories
+    await client.query(`UPDATE assessment_metrics SET metric_name = 'Daya Tahan (VO2 Max) (mL/kg/min)' WHERE metric_name = 'Daya Tahan (VO₂ Max) (mL/kg/min)';`);
+    await client.query(`UPDATE assessment_metrics SET metric_category = 'Mental & Tidur' WHERE metric_name = 'Kepercayaan Diri (1-10)' AND metric_category <> 'Mental & Tidur';`);
+    await client.query(`UPDATE recommendation_rules SET trigger_condition = REPLACE(trigger_condition, 'Skor Stres (1-10)', 'Tingkat Stres (1-10)') WHERE trigger_condition LIKE '%Skor Stres (1-10)%';`);
+
     logger.info(`✓ Database tables created (${useDatabaseUrl ? 'DATABASE_URL' : `${config.DB_HOST}:${config.DB_PORT}/${config.DB_NAME}`})`);
 
     // Auto-import full dataset from database_seed.sql on fresh or skeleton-only databases
@@ -387,14 +392,83 @@ async function initializeDatabase() {
   }
 }
 
+function splitSqlStatements(sql) {
+  const statements = [];
+  let current = '';
+  let inSingleQuote = false;
+  let dollarTag = null;
+  let inLineComment = false;
+
+  for (let i = 0; i < sql.length; i++) {
+    const ch = sql[i];
+    const next = sql[i + 1];
+
+    if (inLineComment) {
+      current += ch;
+      if (ch === '\n') inLineComment = false;
+      continue;
+    }
+
+    if (!inSingleQuote && !dollarTag && ch === '-' && next === '-') {
+      inLineComment = true;
+      current += ch;
+      continue;
+    }
+
+    if (!dollarTag && ch === "'") {
+      current += ch;
+      if (inSingleQuote && next === "'") {
+        current += next;
+        i++;
+      } else {
+        inSingleQuote = !inSingleQuote;
+      }
+      continue;
+    }
+
+    if (!inSingleQuote && ch === '$') {
+      const rest = sql.slice(i);
+      const tagMatch = rest.match(/^\$([A-Za-z0-9_]*)\$/);
+      if (tagMatch) {
+        const tag = tagMatch[0];
+        if (!dollarTag) {
+          dollarTag = tag;
+        } else if (dollarTag === tag) {
+          dollarTag = null;
+        }
+        current += tag;
+        i += tag.length - 1;
+        continue;
+      }
+    }
+
+    if (!inSingleQuote && !dollarTag && ch === ';') {
+      const trimmed = current.trim();
+      if (trimmed) statements.push(trimmed);
+      current = '';
+      continue;
+    }
+
+    current += ch;
+  }
+
+  const tail = current.trim();
+  if (tail) statements.push(tail);
+  return statements;
+}
+
 async function seedFromSqlFileIfFresh(client) {
+  let currentStmtIndex = -1;
   try {
     const seedCandidates = [
       path.resolve(__dirname, '../../database_seed.sql'),    // Docker /app/database_seed.sql
       path.resolve(__dirname, '../../../database_seed.sql'), // Local repo root/database_seed.sql
     ];
     const seedPath = seedCandidates.find((p) => fs.existsSync(p));
-    if (!seedPath) return false;
+    if (!seedPath) {
+      logger.warn('database_seed.sql not found in expected paths; falling back to sample seed.');
+      return false;
+    }
 
     const [usersRes, athletesRes, assessmentsRes, metricsRes] = await Promise.all([
       client.query('SELECT COUNT(*) as count FROM users'),
@@ -408,10 +482,10 @@ async function seedFromSqlFileIfFresh(client) {
     const assessmentCount = parseInt(assessmentsRes.rows[0].count, 10);
     const metricCount = parseInt(metricsRes.rows[0].count, 10);
 
-    // Seed if DB is completely empty, only has 4-athlete skeleton, OR assessments exist with 0 metrics (failed prior import)
+    // Seed if DB is completely empty, only has skeleton, OR assessments exist with 0 metrics (failed prior import)
     const isFreshOrSkeletonOnly =
       userCount === 0 ||
-      (userCount <= 3 && athleteCount <= 4 && assessmentCount === 0 && metricCount === 0) ||
+      (athleteCount <= 4 && assessmentCount === 0 && metricCount === 0) ||
       (assessmentCount > 0 && metricCount === 0);
 
     if (!isFreshOrSkeletonOnly) {
@@ -421,12 +495,28 @@ async function seedFromSqlFileIfFresh(client) {
 
     logger.info(`Seeding PostgreSQL database from ${seedPath}...`);
     const seedSql = fs.readFileSync(seedPath, 'utf8');
-    await client.query(seedSql);
-    logger.info('✓ Full dataset imported from database_seed.sql');
+    const statements = splitSqlStatements(seedSql);
+
+    for (let i = 0; i < statements.length; i++) {
+      currentStmtIndex = i;
+      await client.query(statements[i]);
+    }
+
+    const [postAthletes, postAssessments, postMetrics] = await Promise.all([
+      client.query('SELECT COUNT(*) as count FROM athletes'),
+      client.query('SELECT COUNT(*) as count FROM assessments'),
+      client.query('SELECT COUNT(*) as count FROM assessment_metrics'),
+    ]);
+    logger.info(`✓ Full dataset imported from database_seed.sql (${postAthletes.rows[0].count} athletes, ${postAssessments.rows[0].count} assessments, ${postMetrics.rows[0].count} metrics)`);
     return true;
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
-    logger.warn('Could not auto-seed from database_seed.sql:', err.message);
+    logger.error('Could not auto-seed from database_seed.sql:', {
+      statementIndex: currentStmtIndex,
+      message: err.message,
+      code: err.code,
+      detail: err.detail,
+    });
     return false;
   }
 }
@@ -640,4 +730,4 @@ async function seedWorkloadsIfEmpty(client) {
   }
 }
 
-module.exports = { pool, testConnection, initializeDatabase };
+module.exports = { pool, testConnection, initializeDatabase, splitSqlStatements };

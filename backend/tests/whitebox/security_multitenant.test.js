@@ -77,20 +77,20 @@ describe('White-Box 2.4.1 B.a: Pengujian Filter Multi-Tenant', () => {
   test('Tenant Isolation on Athlete Detail: IDOR attempt to view another team athlete is blocked', async () => {
     const mockCoachA = { id: 1, role: 'pelatih', teams: [{ id: 1, name: 'Club A' }] };
     
-    // DB query checks both athlete ID AND team_id
-    pool.query.mockResolvedValueOnce({ rows: [] }); // No athlete found matching ID 999 AND team_id = 1
+    // Athlete 999 belongs to team_id = 2, while coach only belongs to team_id = 1
+    pool.query.mockResolvedValueOnce({ rows: [{ id: 999, name: 'Rival Player', team_id: 2 }] });
 
     const res = await request(app)
       .get('/api/athletes/999')
       .set('X-Mock-User', JSON.stringify(mockCoachA));
 
-    expect(res.status).toBe(404);
-    expect(res.body.error).toBe('Athlete not found');
+    expect(res.status).toBe(403);
+    expect(res.body.error).toBe('Access denied to this athlete');
 
     const executedSql = pool.query.mock.calls[0][0];
     const executedParams = pool.query.mock.calls[0][1];
-    expect(executedSql).toContain('a.team_id = $2');
-    expect(executedParams).toEqual(['999', 1]);
+    expect(executedSql).toContain('WHERE a.id = $1 AND a.deleted_at IS NULL');
+    expect(executedParams).toEqual(['999']);
   });
 
   test('Tenant Isolation on Injury Creation: Reject injury record for athlete belonging to another team', async () => {

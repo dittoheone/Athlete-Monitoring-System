@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect, useRef } from "react";
 import { authAPI } from "../services/api";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -9,11 +9,13 @@ export function AuthProvider({ children }) {
   const [activeTeamId, setActiveTeamId] = useState(null);
   const [loading, setLoading] = useState(true);
   const queryClient = useQueryClient();
+  const sessionEpochRef = useRef(0);
 
   const clearSessionState = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     localStorage.removeItem("activeTeamId");
+    localStorage.removeItem("serverBootId");
     setUser(null);
     setActiveTeamId(null);
     queryClient.clear();
@@ -31,6 +33,8 @@ export function AuthProvider({ children }) {
       return;
     }
 
+    const requestEpoch = sessionEpochRef.current;
+
     try {
       JSON.parse(savedUser);
       let savedTeamId = localStorage.getItem("activeTeamId");
@@ -40,7 +44,18 @@ export function AuthProvider({ children }) {
 
       // Verify token against the currently running backend boot session
       const res = await authAPI.getMe();
+      if (requestEpoch !== sessionEpochRef.current) return;
+
+      const knownBootId = localStorage.getItem("serverBootId");
+      if (knownBootId && res.data?.bootId && knownBootId !== res.data.bootId) {
+        clearSessionState();
+        return;
+      }
+
       if (res.data?.user) {
+        if (res.data?.bootId) {
+          localStorage.setItem("serverBootId", res.data.bootId);
+        }
         const freshUser = res.data.user;
         setUser(freshUser);
         localStorage.setItem("user", JSON.stringify(freshUser));
@@ -59,15 +74,20 @@ export function AuthProvider({ children }) {
         clearSessionState();
       }
     } catch (error) {
+      // Ignore stale verification result if a newer login occurred while request was in flight
+      if (requestEpoch !== sessionEpochRef.current) return;
       // Always require live online session verification; clear stale session if server is unreachable or restarted
       clearSessionState();
     } finally {
-      setLoading(false);
+      if (requestEpoch === sessionEpochRef.current) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
     const handleTokenExpired = () => {
+      sessionEpochRef.current += 1;
       clearSessionState();
     };
     window.addEventListener("tokenExpired", handleTokenExpired);
@@ -101,11 +121,17 @@ export function AuthProvider({ children }) {
   const login = async (email, password) => {
     try {
       const response = await authAPI.login(email, password);
-      const { token, user: userData } = response.data;
+      const { token, user: userData, bootId } = response.data;
 
+      sessionEpochRef.current += 1;
       queryClient.clear();
       localStorage.setItem("token", token);
       localStorage.setItem("user", JSON.stringify(userData));
+      if (bootId) {
+        localStorage.setItem("serverBootId", bootId);
+      } else {
+        localStorage.removeItem("serverBootId");
+      }
       setUser(userData);
       
       if (userData.teams && userData.teams.length > 0) {
@@ -125,10 +151,16 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const loginWithSession = (token, userData) => {
+  const loginWithSession = (token, userData, bootId) => {
+    sessionEpochRef.current += 1;
     queryClient.clear();
     localStorage.setItem("token", token);
     localStorage.setItem("user", JSON.stringify(userData));
+    if (bootId) {
+      localStorage.setItem("serverBootId", bootId);
+    } else {
+      localStorage.removeItem("serverBootId");
+    }
     setUser(userData);
     if (userData.teams && userData.teams.length > 0) {
       setActiveTeamId(userData.teams[0].id);
@@ -140,6 +172,7 @@ export function AuthProvider({ children }) {
   };
 
   const logout = () => {
+    sessionEpochRef.current += 1;
     clearSessionState();
   };
 

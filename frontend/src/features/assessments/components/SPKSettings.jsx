@@ -42,10 +42,10 @@ export default function SPKSettings() {
   useEffect(() => {
     if (serverSettings) {
       setLocalSettings({
-        weight_fisik: serverSettings.weight_fisik * 100,
-        weight_bia: serverSettings.weight_bia * 100,
-        weight_mental: serverSettings.weight_mental * 100,
-        weight_tidur: serverSettings.weight_tidur * 100,
+        weight_fisik: Math.round((serverSettings.weight_fisik || 0) * 100),
+        weight_bia: Math.round((serverSettings.weight_bia || 0) * 100),
+        weight_mental: Math.round((serverSettings.weight_mental || 0) * 100),
+        weight_tidur: Math.round((serverSettings.weight_tidur || 0) * 100),
       });
     }
   }, [serverSettings]);
@@ -56,22 +56,31 @@ export default function SPKSettings() {
     }
   }, [serverStandards]);
 
+  const normalizeMetricKey = (name = "") => name.replace(/₂/g, "2").trim().toLowerCase();
+
   const getStandardValue = (position, metricName) => {
-    const std = localStandards.find(s => s.position === position && s.metric_name === metricName);
+    const norm = normalizeMetricKey(metricName);
+    const std = localStandards.find(
+      s => s.position === position && normalizeMetricKey(s.metric_name) === norm
+    );
     return std ? std.standard_value : "";
   };
 
   const handleStandardChange = (metricName, value) => {
     const newStandards = [...localStandards];
-    const index = newStandards.findIndex(s => s.position === activePosition && s.metric_name === metricName);
-    
+    const norm = normalizeMetricKey(metricName);
+    const index = newStandards.findIndex(
+      s => s.position === activePosition && normalizeMetricKey(s.metric_name) === norm
+    );
+    const numValue = value === "" ? "" : (parseFloat(value) || 0);
+
     if (index >= 0) {
-      newStandards[index].standard_value = parseFloat(value) || 0;
+      newStandards[index] = { ...newStandards[index], standard_value: numValue };
     } else {
       newStandards.push({
         position: activePosition,
         metric_name: metricName,
-        standard_value: parseFloat(value) || 0
+        standard_value: numValue
       });
     }
     setLocalStandards(newStandards);
@@ -81,11 +90,11 @@ export default function SPKSettings() {
     setIsSavingStandards(true);
     try {
       const promises = localStandards
-        .filter(s => s.position === activePosition)
+        .filter(s => s.position === activePosition && s.standard_value !== "" && !isNaN(Number(s.standard_value)))
         .map(s => settingsAPI.updateStandard({
           position: s.position,
           metricName: s.metric_name,
-          standardValue: s.standard_value
+          standardValue: Number(s.standard_value)
         }));
       
       await Promise.all(promises);
@@ -93,6 +102,12 @@ export default function SPKSettings() {
       setSaveSuccessStandards(true);
       setTimeout(() => setSaveSuccessStandards(false), 2000);
       queryClient.invalidateQueries({ queryKey: ['standards'] });
+      queryClient.invalidateQueries({ queryKey: ['teamOverview'] });
+      queryClient.invalidateQueries({ queryKey: ['athletes'] });
+      queryClient.invalidateQueries({ queryKey: ['medisAthletes'] });
+      queryClient.invalidateQueries({ queryKey: ['physical'] });
+      queryClient.invalidateQueries({ queryKey: ['performance'] });
+      queryClient.invalidateQueries({ queryKey: ['recommendations'] });
     } catch (err) {
       console.error(err);
       addToast("Gagal menyimpan standar fisik", "error");
@@ -120,6 +135,10 @@ export default function SPKSettings() {
       setSaveSuccessWeights(true);
       setTimeout(() => setSaveSuccessWeights(false), 2000);
       queryClient.invalidateQueries({ queryKey: ['settings'] });
+      queryClient.invalidateQueries({ queryKey: ['teamOverview'] });
+      queryClient.invalidateQueries({ queryKey: ['athletes'] });
+      queryClient.invalidateQueries({ queryKey: ['medisAthletes'] });
+      queryClient.invalidateQueries({ queryKey: ['recommendations'] });
     } catch (err) {
       console.error(err);
       addToast("Gagal menyimpan bobot AHP", "error");

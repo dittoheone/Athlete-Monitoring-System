@@ -9,19 +9,21 @@ createRoot(document.getElementById('root')).render(
   </StrictMode>,
 )
 
-// Online-only mode: ensure any legacy PWA Service Workers and offline caches are removed
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
+// Online-only mode: immediately remove any legacy PWA Service Workers and offline caches
+const purgeOfflineCaches = () => {
+  if ('serviceWorker' in navigator) {
     navigator.serviceWorker.getRegistrations().then((registrations) => {
       registrations.forEach((registration) => {
         registration.unregister().catch(() => {});
       });
     }).catch(() => {});
-  });
-}
+  }
+  if ('caches' in window) {
+    caches.keys().then((keys) => {
+      keys.forEach((key) => caches.delete(key).catch(() => {}));
+    }).catch(() => {});
+  }
+};
 
-if ('caches' in window) {
-  caches.keys().then((keys) => {
-    keys.forEach((key) => caches.delete(key).catch(() => {}));
-  }).catch(() => {});
-}
+purgeOfflineCaches();
+window.addEventListener('load', purgeOfflineCaches);

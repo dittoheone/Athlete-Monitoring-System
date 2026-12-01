@@ -85,7 +85,7 @@ const getAssessmentsByAthlete = async (athleteId, teamId) => {
       LEFT JOIN users u ON a.user_id = u.id
       JOIN athletes ath ON a.athlete_id = ath.id
       ${whereClause}
-      ORDER BY a.date DESC
+      ORDER BY a.date DESC, a.id DESC
     `,
     params
   );
@@ -98,6 +98,7 @@ const getAssessmentsByAthlete = async (athleteId, teamId) => {
         SELECT metric_category, metric_name, value
         FROM assessment_metrics
         WHERE assessment_id = $1
+        ORDER BY id ASC
       `,
       [assessments[i].id]
     );
@@ -482,7 +483,7 @@ async function calculateAthleteStatus(athleteId, client) {
 
   // 3. Fetch latest metrics for this athlete
   const latestAssRes = await client.query(
-    "SELECT id FROM assessments WHERE athlete_id = $1 ORDER BY date DESC LIMIT 1", 
+    "SELECT id FROM assessments WHERE athlete_id = $1 ORDER BY date DESC, id DESC LIMIT 1", 
     [athleteId]
   );
   if (latestAssRes.rows.length === 0) return { status: 'Fit', spkScore: 0 };
@@ -502,15 +503,15 @@ async function calculateAthleteStatus(athleteId, client) {
     const val = parseFloat(m.value) || 0;
     const cat = m.metric_category.toLowerCase();
     const name = m.metric_name.toLowerCase();
-    
-    if ((cat.includes('fisik') || cat.includes('physical')) && !name.includes('inbody') && !name.includes('fat')) {
+    const isSleepMetric = name.includes('tidur') || name.includes('sleep');
+    const isMentalMetric = name.includes('motivasi') || name.includes('fokus') || name.includes('percaya') || name.includes('stres') || name.includes('stress');
+
+    if (isSleepMetric) {
+      tidur[name] = val;
+    } else if (isMentalMetric || cat.includes('mental')) {
+      mental[name] = val;
+    } else if ((cat.includes('fisik') || cat.includes('physical')) && !name.includes('inbody') && !name.includes('fat')) {
       physical[m.metric_name] = val;
-    } else if (cat.includes('mental') || cat.includes('tidur') || cat.includes('sleep')) {
-      if (name.includes('tidur') || name.includes('sleep')) {
-        tidur[name] = val;
-      } else {
-        mental[name] = val;
-      }
     }
     
     if (cat.includes('bia') || name.includes('inbody') || name.includes('body fat')) {
@@ -679,7 +680,7 @@ async function evaluateRecommendations(athleteId, teamId) {
     `
       SELECT id FROM assessments 
       WHERE athlete_id = $1 
-      ORDER BY date DESC 
+      ORDER BY date DESC, id DESC 
       LIMIT 1
     `,
     [athleteId]
@@ -701,7 +702,24 @@ async function evaluateRecommendations(athleteId, teamId) {
   const metricMap = {};
   metrics.forEach((m) => {
     metricMap[m.metric_name] = m.value;
+    metricMap[normalizeMetricName(m.metric_name)] = m.value;
+    const shortName = normalizeMetricName(m.metric_name.split(' (')[0]);
+    if (shortName && metricMap[shortName] === undefined) {
+      metricMap[shortName] = m.value;
+    }
+    if (normalizeMetricName(m.metric_name).includes('tingkat stres')) {
+      metricMap['skor stres (1-10)'] = m.value;
+    }
   });
+
+  const resolveMetricValue = (key) => {
+    if (metricMap[key] !== undefined) return metricMap[key];
+    const norm = normalizeMetricName(key);
+    if (metricMap[norm] !== undefined) return metricMap[norm];
+    const shortNorm = normalizeMetricName((key || '').split(' (')[0]);
+    if (metricMap[shortNorm] !== undefined) return metricMap[shortNorm];
+    return undefined;
+  };
 
   const rules = await getRecommendationRules();
   const matchedRecommendations = [];
@@ -713,7 +731,7 @@ async function evaluateRecommendations(athleteId, teamId) {
 
       // Handle structured JSON format
       if (condition.metricName) {
-        const actualValue = metricMap[condition.metricName];
+        const actualValue = resolveMetricValue(condition.metricName);
         if (actualValue === undefined) {
           matches = false;
         } else {
@@ -733,7 +751,7 @@ async function evaluateRecommendations(athleteId, teamId) {
       } else {
         // Fallback for old legacy format
         Object.entries(condition).forEach(([metricName, expression]) => {
-          const actualValue = metricMap[metricName];
+          const actualValue = resolveMetricValue(metricName);
           if (actualValue === undefined) {
             matches = false;
             return;

@@ -124,6 +124,7 @@ describe('Black-Box 2.4.2 B: Pengujian Alur Kerja Tim Pelatih', () => {
   test('B.3 Exercise Recommendation: Suggests targeted exercises matching weakest metric (e.g. balance)', async () => {
     queries.getAthleteById.mockResolvedValueOnce({
       id: 44,
+      team_id: 1,
       name: 'Syahrian Abimanyu',
       position: 'Midfielder',
       status: 'Underperform'
@@ -172,7 +173,9 @@ describe('Black-Box 2.4.2 B: Pengujian Alur Kerja Tim Pelatih', () => {
 
   // B.4 Pengujian Manajemen Skuad Administratif
   test('B.4 Administrative Squad Management: Deactivating athlete soft-deletes and removes from active squad', async () => {
-    // Coach sends soft-delete request to deactivate athlete
+    // 1. Tenant ownership verification returns athlete in team 1
+    pool.query.mockResolvedValueOnce({ rows: [{ id: 41, team_id: 1 }] });
+    // 2. Coach sends soft-delete request to deactivate athlete
     pool.query.mockResolvedValueOnce({ rowCount: 1, rows: [{ id: 41 }] });
 
     const res = await request(app)
@@ -184,8 +187,8 @@ describe('Black-Box 2.4.2 B: Pengujian Alur Kerja Tim Pelatih', () => {
 
     // Verify soft-delete SQL: updates deleted_at timestamp and deleted_by user id
     expect(pool.query).toHaveBeenCalledWith(
-      expect.stringContaining('UPDATE athletes SET deleted_at = NOW(), deleted_by = $1 WHERE id = $2 AND team_id = $3'),
-      [2, '41', "1"]
+      expect.stringContaining('UPDATE athletes SET deleted_at = NOW(), deleted_by = $1 WHERE id = $2 RETURNING id'),
+      [2, '41']
     );
   });
 });

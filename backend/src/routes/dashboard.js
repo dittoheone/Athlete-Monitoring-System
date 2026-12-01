@@ -5,9 +5,37 @@ const { authenticateToken } = require("../middleware/auth");
 const router = express.Router();
 router.use(authenticateToken);
 
-const getTeamId = (req) => req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null);
+const getTeamId = (req) => {
+  const raw = req.query.teamId;
+  if (raw !== undefined && raw !== null && raw !== "" && raw !== "undefined" && raw !== "null") {
+    const parsed = parseInt(raw, 10);
+    if (!isNaN(parsed)) return parsed;
+  }
+  return req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : 1;
+};
 const normalizeMetricName = (str) => (str || '').replace(/₂/g, '2').toLowerCase().replace(/\s+/g, ' ').trim();
+const isMentalOrSleepMetric = (metricName = '') => {
+  const n = metricName.toLowerCase();
+  return n.includes('tidur') || n.includes('sleep') || n.includes('motivasi') || n.includes('fokus') || n.includes('percaya') || n.includes('stres') || n.includes('stress');
+};
 
+async function checkAthleteAccess(req, athleteId) {
+  const athleteResult = await pool.query(
+    "SELECT id, position, team_id FROM athletes WHERE id = $1 AND deleted_at IS NULL",
+    [athleteId]
+  );
+  const athlete = athleteResult.rows[0];
+  if (!athlete) {
+    return { status: 404, error: "Athlete not found" };
+  }
+  if (req.user.role !== 'admin' && req.user.role !== 'superadmin') {
+    const isAuthorized = req.user.teams && req.user.teams.some(t => t.id === athlete.team_id);
+    if (!isAuthorized) {
+      return { status: 403, error: "Access denied to this athlete" };
+    }
+  }
+  return { athlete };
+}
 
 // Get athlete performance tracking data
 router.get("/athlete/:athleteId/performance", async (req, res) => {
@@ -15,23 +43,9 @@ router.get("/athlete/:athleteId/performance", async (req, res) => {
     const { athleteId } = req.params;
     const { category, metric } = req.query;
 
-    // Fetch athlete and check authorization dynamically
-    const athleteResult = await pool.query(
-      "SELECT id, position, team_id FROM athletes WHERE id = $1 AND deleted_at IS NULL",
-      [athleteId]
-    );
-    const athlete = athleteResult.rows[0];
-
-    if (!athlete) {
-      return res.status(404).json({ error: "Athlete not found" });
-    }
-
-    if (req.user.role !== 'admin' && req.user.role !== 'superadmin') {
-      const isAuthorized = req.user.teams && req.user.teams.some(t => t.id === athlete.team_id);
-      if (!isAuthorized) {
-        return res.status(403).json({ error: "Access denied to this athlete" });
-      }
-    }
+    const access = await checkAthleteAccess(req, athleteId);
+    if (access.error) return res.status(access.status).json({ error: access.error });
+    const athlete = access.athlete;
 
     let query = `
       SELECT 
@@ -52,11 +66,11 @@ router.get("/athlete/:athleteId/performance", async (req, res) => {
     }
 
     if (metric) {
-      query += ` AND am.metric_name = $${paramCount++}`;
+      query += ` AND REPLACE(am.metric_name, '₂', '2') = REPLACE($${paramCount++}, '₂', '2')`;
       params.push(metric);
     }
 
-    query += " ORDER BY a.date ASC";
+    query += " ORDER BY a.date ASC, a.id ASC";
 
     const dataResult = await pool.query(query, params);
     const data = dataResult.rows;
@@ -74,19 +88,30 @@ router.get("/athlete/:athleteId/performance", async (req, res) => {
       standards[normalizeMetricName(r.metric_name)] = r.standard_value;
     });
 
-    // Calculate percentage changes
+    // Calculate percentage changes (merging VO₂ / VO2 variants under canonical metric key)
     const processedData = [];
     const groupedByMetric = {};
 
     data.forEach((row) => {
-      const key = `${row.metric_category}-${row.metric_name}`;
+      const mNorm = normalizeMetricName(row.metric_name);
+      const key = `${row.metric_category}-${mNorm}`;
       if (!groupedByMetric[key]) {
         groupedByMetric[key] = [];
       }
-      groupedByMetric[key].push(row);
+      const dateStr = row.date instanceof Date ? row.date.toISOString().split('T')[0] : String(row.date).split('T')[0];
+      const existingIdx = groupedByMetric[key].findIndex((r) => {
+        const rDate = r.date instanceof Date ? r.date.toISOString().split('T')[0] : String(r.date).split('T')[0];
+        return rDate === dateStr;
+      });
+      if (existingIdx >= 0) {
+        groupedByMetric[key][existingIdx] = row;
+      } else {
+        groupedByMetric[key].push(row);
+      }
     });
 
     Object.entries(groupedByMetric).forEach(([key, values]) => {
+        const displayMetricName = (values[0].metric_name || '').replace(/₂/g, '2');
         const points = values.map((v, idx) => {
           let percentageChange = 0;
           if (idx > 0) {
@@ -116,7 +141,7 @@ router.get("/athlete/:athleteId/performance", async (req, res) => {
           return {
             date: v.date,
             category: v.metric_category,
-            metric: v.metric_name,
+            metric: displayMetricName,
             value: v.value,
             normalizedScore: Math.round(score),
             percentageChange: Math.round(percentageChange * 10) / 10,
@@ -125,7 +150,7 @@ router.get("/athlete/:athleteId/performance", async (req, res) => {
 
       processedData.push({
         category: values[0].metric_category,
-        metric: values[0].metric_name,
+        metric: displayMetricName,
         data: points,
       });
     });
@@ -141,6 +166,8 @@ router.get("/athlete/:athleteId/performance", async (req, res) => {
 router.get("/athlete/:athleteId/physical", async (req, res) => {
   try {
     const { athleteId } = req.params;
+    const access = await checkAthleteAccess(req, athleteId);
+    if (access.error) return res.status(access.status).json({ error: access.error });
 
     const latestAssessmentResult = await pool.query(
       `
@@ -148,7 +175,7 @@ router.get("/athlete/:athleteId/physical", async (req, res) => {
       FROM assessments a
       JOIN athletes ath ON a.athlete_id = ath.id
       WHERE a.athlete_id = $1
-      ORDER BY a.date DESC
+      ORDER BY a.date DESC, a.id DESC
       LIMIT 1
     `,
       [athleteId]
@@ -165,10 +192,11 @@ router.get("/athlete/:athleteId/physical", async (req, res) => {
       SELECT metric_name, value
       FROM assessment_metrics
       WHERE assessment_id = $1 AND metric_category = 'Fisik & BIA'
+      ORDER BY id ASC
     `,
       [latestAssessment.id]
     );
-    const metrics = metricsResult.rows;
+    const metrics = metricsResult.rows.filter(m => !isMentalOrSleepMetric(m.metric_name));
 
     // Fetch standards for the athlete's team & position (fallback to default team if needed)
     const stdRes = await pool.query(
@@ -204,7 +232,7 @@ router.get("/athlete/:athleteId/physical", async (req, res) => {
       scoreCount++;
 
       return {
-        metric: m.metric_name,
+        metric: (m.metric_name || '').replace(/₂/g, '2'),
         value: val,
         rawValue: val,
         standardValue: ideal !== 1 ? ideal : '-',
@@ -230,13 +258,15 @@ router.get("/athlete/:athleteId/physical", async (req, res) => {
 router.get("/athlete/:athleteId/mental", async (req, res) => {
   try {
     const { athleteId } = req.params;
+    const access = await checkAthleteAccess(req, athleteId);
+    if (access.error) return res.status(access.status).json({ error: access.error });
 
     const latestAssessmentResult = await pool.query(
       `
       SELECT a.id, a.date
       FROM assessments a
       WHERE a.athlete_id = $1
-      ORDER BY a.date DESC
+      ORDER BY a.date DESC, a.id DESC
       LIMIT 1
     `,
       [athleteId]
@@ -250,17 +280,20 @@ router.get("/athlete/:athleteId/mental", async (req, res) => {
 
     const metricsResult = await pool.query(
       `
-      SELECT metric_name, value
+      SELECT metric_category, metric_name, value
       FROM assessment_metrics
-      WHERE assessment_id = $1 AND metric_category = 'Mental & Tidur'
+      WHERE assessment_id = $1
+      ORDER BY id ASC
     `,
       [latestAssessment.id]
     );
-    // Filter only mental metrics
-    const metrics = metricsResult.rows.filter(m => 
-      !m.metric_name.toLowerCase().includes('tidur') && 
-      !m.metric_name.toLowerCase().includes('sleep')
-    );
+    // Filter only mental metrics (including Kepercayaan Diri even if previously saved under Fisik & BIA)
+    const metrics = metricsResult.rows.filter(m => {
+      const lower = m.metric_name.toLowerCase();
+      const isSleep = lower.includes('tidur') || lower.includes('sleep');
+      const isMental = m.metric_category === 'Mental & Tidur' || lower.includes('percaya') || lower.includes('motivasi') || lower.includes('fokus') || lower.includes('stres') || lower.includes('stress');
+      return isMental && !isSleep;
+    });
 
     res.json({
       date: latestAssessment.date,
@@ -280,13 +313,15 @@ router.get("/athlete/:athleteId/mental", async (req, res) => {
 router.get("/athlete/:athleteId/sleep", async (req, res) => {
   try {
     const { athleteId } = req.params;
+    const access = await checkAthleteAccess(req, athleteId);
+    if (access.error) return res.status(access.status).json({ error: access.error });
 
     const latestAssessmentResult = await pool.query(
       `
       SELECT a.id, a.date
       FROM assessments a
       WHERE a.athlete_id = $1
-      ORDER BY a.date DESC
+      ORDER BY a.date DESC, a.id DESC
       LIMIT 1
     `,
       [athleteId]
@@ -303,6 +338,7 @@ router.get("/athlete/:athleteId/sleep", async (req, res) => {
       SELECT metric_name, value
       FROM assessment_metrics
       WHERE assessment_id = $1 AND metric_category = 'Mental & Tidur'
+      ORDER BY id ASC
     `,
       [latestAssessment.id]
     );
@@ -312,10 +348,12 @@ router.get("/athlete/:athleteId/sleep", async (req, res) => {
       m.metric_name.toLowerCase().includes('sleep')
     );
 
-    // Check for sleep warning
-    const avgSleep = metrics.find(
-      (m) => m.metric_name === "Rata-rata Jam Tidur"
-    );
+    // Check for sleep warning (support both "Durasi Tidur (Jam)" and legacy "Rata-rata Jam Tidur")
+    const isSleepDurationMetric = (name = '') => {
+      const n = name.toLowerCase();
+      return n.includes('durasi') || n === 'rata-rata jam tidur';
+    };
+    const avgSleep = metrics.find((m) => isSleepDurationMetric(m.metric_name));
     const warning =
       avgSleep && avgSleep.value < 7
         ? "Atlet kurang tidur! Disarankan minimal 7-9 jam per malam."
@@ -326,7 +364,7 @@ router.get("/athlete/:athleteId/sleep", async (req, res) => {
       metrics: metrics.map((m) => ({
         metric: m.metric_name,
         value: m.value,
-        maxValue: m.metric_name === "Rata-rata Jam Tidur" ? 12 : 10,
+        maxValue: isSleepDurationMetric(m.metric_name) ? 12 : 10,
       })),
       warning,
     });
@@ -340,13 +378,15 @@ router.get("/athlete/:athleteId/sleep", async (req, res) => {
 router.get("/athlete/:athleteId/erp", async (req, res) => {
   try {
     const { athleteId } = req.params;
+    const access = await checkAthleteAccess(req, athleteId);
+    if (access.error) return res.status(access.status).json({ error: access.error });
 
     const latestAssessmentResult = await pool.query(
       `
       SELECT a.id, a.date
       FROM assessments a
       WHERE a.athlete_id = $1
-      ORDER BY a.date DESC
+      ORDER BY a.date DESC, a.id DESC
       LIMIT 1
     `,
       [athleteId]
@@ -363,6 +403,7 @@ router.get("/athlete/:athleteId/erp", async (req, res) => {
       SELECT metric_name, value
       FROM assessment_metrics
       WHERE assessment_id = $1 AND metric_category = 'ERP'
+      ORDER BY id ASC
     `,
       [latestAssessment.id]
     );
@@ -385,8 +426,7 @@ router.get("/athlete/:athleteId/erp", async (req, res) => {
 router.get("/team/overview", async (req, res) => {
   try {
     const { getTeamOverview } = require("../database/queries");
-    const requestedTeamId = req.query.teamId ? parseInt(req.query.teamId) : null;
-    const teamId = requestedTeamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : 1);
+    const teamId = getTeamId(req);
     const athletes = await getTeamOverview(teamId);
 
     // Get status distribution
@@ -415,7 +455,7 @@ router.get("/team/overview", async (req, res) => {
     };
 
     athletes.forEach((a) => {
-      positionCounts[a.position]++;
+      positionCounts[a.position] = (positionCounts[a.position] || 0) + 1;
     });
 
     const athletesWithFisik = athletes.filter((a) => (a.fisikScore || 0) > 0);
@@ -462,6 +502,7 @@ router.get("/team/overview", async (req, res) => {
 // Get team alerts
 router.get("/team/alerts", async (req, res) => {
   try {
+    const teamId = getTeamId(req);
     const alerts = [];
     
     // Check balance
@@ -470,8 +511,8 @@ router.get("/team/alerts", async (req, res) => {
         SELECT a.id, a.athlete_id
         FROM assessments a
         JOIN athletes ath ON a.athlete_id = ath.id
-        WHERE ath.team_id = $1
-        ORDER BY a.athlete_id, a.date DESC
+        WHERE ath.team_id = $1 AND ath.deleted_at IS NULL
+        ORDER BY a.athlete_id, a.date DESC, a.id DESC
       ), Latest AS (
         SELECT DISTINCT ON (athlete_id) id, athlete_id FROM RankedAssessments
       )
@@ -481,7 +522,7 @@ router.get("/team/alerts", async (req, res) => {
       JOIN athletes ath ON l.athlete_id = ath.id
       WHERE am.metric_name = 'Keseimbangan (Y-Balance) (Cm)' AND am.value < 80
       ORDER BY am.value ASC
-    `, [(req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null))]);
+    `, [teamId]);
     
     if (balanceRes.rows.length > 0) {
       alerts.push({
@@ -498,8 +539,8 @@ router.get("/team/alerts", async (req, res) => {
         SELECT a.id, a.athlete_id
         FROM assessments a
         JOIN athletes ath ON a.athlete_id = ath.id
-        WHERE ath.team_id = $1
-        ORDER BY a.athlete_id, a.date DESC
+        WHERE ath.team_id = $1 AND ath.deleted_at IS NULL
+        ORDER BY a.athlete_id, a.date DESC, a.id DESC
       ), Latest AS (
         SELECT DISTINCT ON (athlete_id) id, athlete_id FROM RankedAssessments
       )
@@ -509,7 +550,7 @@ router.get("/team/alerts", async (req, res) => {
       JOIN athletes ath ON l.athlete_id = ath.id
       WHERE am.metric_name = 'Durasi Tidur (Jam)' AND am.value < 7
       ORDER BY am.value ASC
-    `, [(req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null))]);
+    `, [teamId]);
     
     if (sleepRes.rows.length > 0) {
       alerts.push({
@@ -520,14 +561,14 @@ router.get("/team/alerts", async (req, res) => {
       });
     }
 
-    // Check VO2 Max
+    // Check VO2 Max (matching both VO2 and VO₂)
     const vo2Res = await pool.query(`
       WITH RankedAssessments AS (
         SELECT a.id, a.athlete_id
         FROM assessments a
         JOIN athletes ath ON a.athlete_id = ath.id
-        WHERE ath.team_id = $1
-        ORDER BY a.athlete_id, a.date DESC
+        WHERE ath.team_id = $1 AND ath.deleted_at IS NULL
+        ORDER BY a.athlete_id, a.date DESC, a.id DESC
       ), Latest AS (
         SELECT DISTINCT ON (athlete_id) id, athlete_id FROM RankedAssessments
       )
@@ -535,9 +576,9 @@ router.get("/team/alerts", async (req, res) => {
       FROM assessment_metrics am
       JOIN Latest l ON am.assessment_id = l.id
       JOIN athletes ath ON l.athlete_id = ath.id
-      WHERE am.metric_name = 'Daya Tahan (VO2 Max) (mL/kg/min)' AND am.value < 45
+      WHERE REPLACE(am.metric_name, '₂', '2') = 'Daya Tahan (VO2 Max) (mL/kg/min)' AND am.value < 45
       ORDER BY am.value ASC
-    `, [(req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null))]);
+    `, [teamId]);
     
     if (vo2Res.rows.length > 0) {
       alerts.push({
@@ -554,8 +595,8 @@ router.get("/team/alerts", async (req, res) => {
         SELECT a.id, a.athlete_id
         FROM assessments a
         JOIN athletes ath ON a.athlete_id = ath.id
-        WHERE ath.team_id = $1
-        ORDER BY a.athlete_id, a.date DESC
+        WHERE ath.team_id = $1 AND ath.deleted_at IS NULL
+        ORDER BY a.athlete_id, a.date DESC, a.id DESC
       ), Latest AS (
         SELECT DISTINCT ON (athlete_id) id, athlete_id FROM RankedAssessments
       )
@@ -565,7 +606,7 @@ router.get("/team/alerts", async (req, res) => {
       JOIN athletes ath ON l.athlete_id = ath.id
       WHERE am.metric_name = 'Kelincahan (Illinois) (Detik)' AND am.value > 17
       ORDER BY am.value DESC
-    `, [(req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null))]);
+    `, [teamId]);
     
     if (agilityRes.rows.length > 0) {
       alerts.push({

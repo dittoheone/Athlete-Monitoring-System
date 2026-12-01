@@ -87,6 +87,7 @@ router.post("/login", validateLogin, async (req, res) => {
 
     res.json({
       token,
+      bootId: SERVER_BOOT_ID,
       user: {
         id: user.id,
         name: user.name,

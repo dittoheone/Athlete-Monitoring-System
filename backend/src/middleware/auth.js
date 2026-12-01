@@ -30,8 +30,9 @@ function authenticateToken(req, res, next) {
     
     // Asynchronously update last_active timestamp
     if (decoded && decoded.id) {
-      pool.query('UPDATE users SET last_active = CURRENT_TIMESTAMP WHERE id = $1', [decoded.id])
-        .catch(err => logger.error('Failed to update last_active:', err));
+      Promise.resolve(
+        pool.query('UPDATE users SET last_active = CURRENT_TIMESTAMP WHERE id = $1', [decoded.id])
+      ).catch(err => logger.error('Failed to update last_active:', err));
     }
     
     next();
