@@ -34,6 +34,9 @@ COPY backend/ ./
 # Copy compiled frontend from Stage 1 into /app/frontend/dist
 COPY --from=frontend-builder /build/frontend/dist /app/frontend/dist
 
+# Copy full database seed script so fresh Docker Postgres volumes auto-seed on startup
+COPY database_seed.sql ./database_seed.sql
+
 # Ensure logs directory exists
 RUN mkdir -p /app/logs
 

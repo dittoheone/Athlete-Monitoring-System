@@ -112,9 +112,9 @@ exerciseRouter.get("/programs/athlete/:athleteId", async (req, res) => {
       FROM training_programs tp
       JOIN exercise_library el ON tp.exercise_id = el.id
       JOIN athletes a ON tp.athlete_id = a.id
-      WHERE tp.athlete_id = $1 AND a.team_id = $2
+      WHERE tp.athlete_id = $1 AND tp.deleted_at IS NULL AND a.deleted_at IS NULL
     `,
-      [req.params.athleteId, (req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null))]
+      [req.params.athleteId]
     );
 
     res.json(result.rows);
@@ -127,6 +127,7 @@ exerciseRouter.get("/programs/athlete/:athleteId", async (req, res) => {
 // Get all training programs for a team
 exerciseRouter.get("/programs", async (req, res) => {
   try {
+    const targetTeamId = req.query.teamId ? parseInt(req.query.teamId) : (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : 1);
     const result = await pool.query(
       `
       SELECT 
@@ -139,10 +140,10 @@ exerciseRouter.get("/programs", async (req, res) => {
       FROM training_programs tp
       JOIN exercise_library el ON tp.exercise_id = el.id
       JOIN athletes a ON tp.athlete_id = a.id
-      WHERE a.team_id = $1
+      WHERE a.team_id = $1 AND tp.deleted_at IS NULL AND a.deleted_at IS NULL
       ORDER BY tp.id DESC
     `,
-      [(req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null))]
+      [targetTeamId]
     );
 
     res.json(result.rows);

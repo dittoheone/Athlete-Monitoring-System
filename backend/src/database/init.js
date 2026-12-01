@@ -1,13 +1,22 @@
+const fs = require('fs');
+const path = require('path');
 const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
 const config = require('../utils/config');
 const logger = require('../utils/logger');
 
-// Create connection pool
-const poolConfig = config.DATABASE_URL
-  ? { 
+// Prefer discrete local PostgreSQL credentials when DATABASE_URL is empty/unset (e.g. Docker)
+const useDatabaseUrl = Boolean(config.DATABASE_URL && config.DATABASE_URL.trim());
+const requiresSsl = useDatabaseUrl && (
+  config.DATABASE_URL.includes('neon.tech') ||
+  config.DATABASE_URL.includes('sslmode=require') ||
+  process.env.DB_SSL === 'true'
+);
+
+const poolConfig = useDatabaseUrl
+  ? {
       connectionString: config.DATABASE_URL,
-      ssl: { rejectUnauthorized: false }
+      ...(requiresSsl ? { ssl: { rejectUnauthorized: false } } : {}),
     }
   : {
       host: config.DB_HOST,
@@ -22,6 +31,10 @@ const pool = new Pool({
   max: 20,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 15000,
+});
+
+pool.on('error', (err) => {
+  logger.warn('Unexpected error on idle PostgreSQL client:', err?.message || err);
 });
 
 // Test connection
@@ -350,17 +363,70 @@ async function initializeDatabase() {
     await client.query(`ALTER TABLE workload_records ADD COLUMN IF NOT EXISTS completed BOOLEAN DEFAULT FALSE;`);
     await client.query(`ALTER TABLE assessment_metrics ALTER COLUMN value TYPE REAL;`);
 
-    logger.info('✓ Database tables created');
-    
-    // Insert sample data
-    await insertSampleData(client);
-    await seedWorkloadsIfEmpty(client);
+    // Ensure helpful lookup indexes exist
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_assessments_athlete_date ON assessments(athlete_id, date DESC);`);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_assessment_metrics_lookup ON assessment_metrics(assessment_id, metric_name);`);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_athletes_team_status ON athletes(team_id, status);`);
+
+    logger.info(`✓ Database tables created (${useDatabaseUrl ? 'DATABASE_URL' : `${config.DB_HOST}:${config.DB_PORT}/${config.DB_NAME}`})`);
+
+    // Auto-import full dataset from database_seed.sql on fresh or skeleton-only databases
+    const seededFromSql = await seedFromSqlFileIfFresh(client);
+
+    // Fallback minimal sample data if database_seed.sql was not used
+    if (!seededFromSql) {
+      await insertSampleData(client);
+      await seedWorkloadsIfEmpty(client);
+    }
     
   } catch (error) {
     logger.error('Error initializing database:', error);
     throw error;
   } finally {
     client.release();
+  }
+}
+
+async function seedFromSqlFileIfFresh(client) {
+  try {
+    const seedCandidates = [
+      path.resolve(__dirname, '../../database_seed.sql'),    // Docker /app/database_seed.sql
+      path.resolve(__dirname, '../../../database_seed.sql'), // Local repo root/database_seed.sql
+    ];
+    const seedPath = seedCandidates.find((p) => fs.existsSync(p));
+    if (!seedPath) return false;
+
+    const [usersRes, athletesRes, assessmentsRes, metricsRes] = await Promise.all([
+      client.query('SELECT COUNT(*) as count FROM users'),
+      client.query('SELECT COUNT(*) as count FROM athletes'),
+      client.query('SELECT COUNT(*) as count FROM assessments'),
+      client.query('SELECT COUNT(*) as count FROM assessment_metrics'),
+    ]);
+
+    const userCount = parseInt(usersRes.rows[0].count, 10);
+    const athleteCount = parseInt(athletesRes.rows[0].count, 10);
+    const assessmentCount = parseInt(assessmentsRes.rows[0].count, 10);
+    const metricCount = parseInt(metricsRes.rows[0].count, 10);
+
+    // Seed if DB is completely empty OR only contains the minimal 4-athlete initSampleData skeleton
+    const isFreshOrSkeletonOnly =
+      userCount === 0 ||
+      (userCount <= 3 && athleteCount <= 4 && assessmentCount === 0 && metricCount === 0);
+
+    if (!isFreshOrSkeletonOnly) {
+      logger.info(`✓ Existing PostgreSQL data preserved (${athleteCount} athletes, ${assessmentCount} assessments, ${metricCount} metrics)`);
+      return false;
+    }
+
+    logger.info(`Seeding PostgreSQL database from ${seedPath}...`);
+    const seedSql = fs.readFileSync(seedPath, 'utf8');
+    await client.query(seedSql);
+    logger.info('✓ Full dataset imported from database_seed.sql');
+    return true;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    logger.warn('Could not auto-seed from database_seed.sql:', err.message);
+    return false;
   }
 }
 

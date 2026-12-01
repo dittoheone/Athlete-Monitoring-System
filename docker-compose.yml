@@ -17,6 +17,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: 5000
+      DATABASE_URL: ""
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: athlete_monitoring
@@ -26,6 +27,7 @@ services:
       JWT_EXPIRATION: 24h
       BCRYPT_ROUNDS: 12
       ADMIN_RECOVERY_KEY: AMS-MASTER-RECOVERY-2026
+      RATE_LIMIT_MAX_REQUESTS: "2000"
       LOG_LEVEL: info
       LOG_TO_CONSOLE: "true"
       DOCKER: "true"
