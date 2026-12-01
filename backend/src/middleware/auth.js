@@ -1,5 +1,5 @@
 const jwt = require("jsonwebtoken");
-const { JWT_SECRET } = require("../utils/config");
+const { JWT_SECRET, SERVER_BOOT_ID } = require("../utils/config");
 const logger = require("../utils/logger");
 const { pool } = require("../database/init");
 
@@ -17,6 +17,15 @@ function authenticateToken(req, res, next) {
       issuer: 'athlete-monitoring-system',
       audience: 'athlete-monitoring-users'
     });
+
+    if (decoded.bootId !== SERVER_BOOT_ID) {
+      logger.info('Rejecting pre-restart session token', { userId: decoded.id });
+      return res.status(401).json({
+        error: "Token expired: server has been restarted. Please login again.",
+        code: "SESSION_INVALIDATED",
+      });
+    }
+
     req.user = decoded;
     
     // Asynchronously update last_active timestamp

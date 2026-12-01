@@ -1,5 +1,9 @@
 // Centralized configuration management
+const crypto = require('crypto');
 require('dotenv').config();
+
+// Unique per-process boot identifier so server/container restarts invalidate prior JWT sessions
+const SERVER_BOOT_ID = crypto.randomUUID();
 
 // Validate required environment variables in production
 if (process.env.NODE_ENV === 'production') {
@@ -23,6 +27,7 @@ if (process.env.NODE_ENV === 'production') {
 
 module.exports = {
   // Security
+  SERVER_BOOT_ID,
   JWT_SECRET: process.env.JWT_SECRET || 'dev-secret-key-change-in-production-min-32-chars',
   JWT_EXPIRATION: process.env.JWT_EXPIRATION || '24h',
   BCRYPT_ROUNDS: parseInt(process.env.BCRYPT_ROUNDS) || 12,

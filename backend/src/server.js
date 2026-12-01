@@ -23,7 +23,7 @@ app.use(
 
 // Rate limiting (Tuned for SPA & React Query high-frequency fetching)
 // Rate limiter umum API
-const { RATE_LIMIT_MAX_REQUESTS, RATE_LIMIT_WINDOW_MS, NODE_ENV } = require('./utils/config');
+const { RATE_LIMIT_MAX_REQUESTS, RATE_LIMIT_WINDOW_MS, NODE_ENV, SERVER_BOOT_ID } = require('./utils/config');
 const limiter = rateLimit({
   windowMs: RATE_LIMIT_WINDOW_MS,
   max: NODE_ENV === 'development' ? 1000000 : RATE_LIMIT_MAX_REQUESTS,
@@ -146,6 +146,7 @@ app.get("/api/health", async (req, res) => {
     status: "ok", 
     message: "Server is running", 
     database: dbConnected ? 'connected' : 'disconnected',
+    bootId: SERVER_BOOT_ID,
     timestamp: new Date().toISOString() 
   });
 });
@@ -161,8 +162,9 @@ if (frontendDistPath) {
   logger.info(`✓ Serving static frontend from: ${frontendDistPath}`);
   app.use(express.static(frontendDistPath));
 
-  // SPA fallback: any non-API route serves index.html for React Router
+  // SPA fallback: any non-API route serves index.html without aggressive caching
   app.get(/^(?!\/api).*/, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.sendFile(path.join(frontendDistPath, 'index.html'));
   });
 }

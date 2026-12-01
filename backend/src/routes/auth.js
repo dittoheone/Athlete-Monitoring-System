@@ -2,7 +2,7 @@ const express = require("express");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { pool } = require("../database/init");
-const { JWT_SECRET, ADMIN_RECOVERY_KEY, BCRYPT_ROUNDS } = require("../utils/config");
+const { JWT_SECRET, ADMIN_RECOVERY_KEY, BCRYPT_ROUNDS, SERVER_BOOT_ID } = require("../utils/config");
 const { validateLogin, validateRegister } = require("../middleware/validators");
 const logger = require("../utils/logger");
 const { logActivity } = require("../utils/activityLogger");
@@ -65,13 +65,14 @@ router.post("/login", validateLogin, async (req, res) => {
       return res.status(403).json({ error: "Akun Anda telah dinonaktifkan. Silakan hubungi Administrator sistem." });
     }
 
-    // Generate JWT token with secure configuration
+    // Generate JWT token with secure configuration bound to current server boot
     const token = jwt.sign(
       {
         id: user.id,
         email: user.email,
         role: user.role,
         teams: user.teams,
+        bootId: SERVER_BOOT_ID,
       },
       JWT_SECRET,
       { 

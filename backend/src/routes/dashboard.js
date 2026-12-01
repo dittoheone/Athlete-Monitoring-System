@@ -418,16 +418,20 @@ router.get("/team/overview", async (req, res) => {
       positionCounts[a.position]++;
     });
 
-    const avgTeamFitness = athletes.length > 0 
-      ? Math.round(athletes.reduce((sum, a) => sum + (a.fisikScore || 0), 0) / athletes.length) 
+    const athletesWithFisik = athletes.filter((a) => (a.fisikScore || 0) > 0);
+    const athletesWithMental = athletes.filter((a) => (a.mentalScore || 0) > 0);
+    const athletesWithTidur = athletes.filter((a) => (a.tidurDurasi || 0) > 0);
+
+    const avgTeamFitness = athletesWithFisik.length > 0
+      ? Math.round(athletesWithFisik.reduce((sum, a) => sum + a.fisikScore, 0) / athletesWithFisik.length)
       : 0;
 
     // Calculate team averages for mental and tidur
-    const avgTeamMental = athletes.length > 0 
-      ? Math.round(athletes.reduce((sum, a) => sum + (a.mentalScore || 0), 0) / athletes.length) 
+    const avgTeamMental = athletesWithMental.length > 0
+      ? Math.round(athletesWithMental.reduce((sum, a) => sum + a.mentalScore, 0) / athletesWithMental.length)
       : 0;
-    const avgTeamTidur = athletes.length > 0
-      ? (athletes.reduce((sum, a) => sum + (a.tidurDurasi || 0), 0) / athletes.length).toFixed(1)
+    const avgTeamTidur = athletesWithTidur.length > 0
+      ? (athletesWithTidur.reduce((sum, a) => sum + a.tidurDurasi, 0) / athletesWithTidur.length).toFixed(1)
       : 0;
 
     res.json({

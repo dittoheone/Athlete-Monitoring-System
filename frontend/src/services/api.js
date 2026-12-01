@@ -35,11 +35,14 @@ api.interceptors.response.use(
   (error) => {
     if (error.response && error.response.status === 401) {
       const errorMessage = error.response.data?.error || '';
-      // Clear local storage and redirect to login if token is expired or unauthorized
+      const errorCode = error.response.data?.code || '';
+      // Clear local storage and redirect to login if token is expired, restarted, or unauthorized
       if (
+        errorCode === 'SESSION_INVALIDATED' ||
         errorMessage.toLowerCase().includes('token') || 
         errorMessage.toLowerCase().includes('expired') ||
         errorMessage.toLowerCase().includes('unauthorized') ||
+        errorMessage.toLowerCase().includes('restarted') ||
         !errorMessage // fallback
       ) {
         localStorage.removeItem("token");

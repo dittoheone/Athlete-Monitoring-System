@@ -50,11 +50,16 @@ teamRouter.get("/overview", async (req, res) => {
     const statusCounts = {
       Prima: 0,
       Fit: 0,
-      Pemulihan: 0,
+      Underperform: 0,
+      Cedera: 0,
       Rehabilitasi: 0,
     };
     athletes.forEach((a) => {
-      statusCounts[a.status]++;
+      if (statusCounts[a.status] !== undefined) {
+        statusCounts[a.status]++;
+      } else {
+        statusCounts[a.status] = 1;
+      }
     });
 
     // Get position distribution
@@ -65,33 +70,16 @@ teamRouter.get("/overview", async (req, res) => {
       Goalkeeper: 0,
     };
     athletes.forEach((a) => {
-      positionCounts[a.position]++;
+      if (positionCounts[a.position] !== undefined) {
+        positionCounts[a.position]++;
+      }
     });
 
-    // Calculate team average physical score
-    const recentAssessmentsResult = await pool.query(
-      `
-        SELECT DISTINCT ON (a.athlete_id) 
-          am.value
-        FROM assessments a
-        JOIN assessment_metrics am ON a.id = am.assessment_id
-        JOIN athletes ath ON a.athlete_id = ath.id
-        WHERE ath.team_id = $1 
-          AND am.metric_category = 'Fisik & BIA'
-        ORDER BY a.athlete_id, a.date DESC
-      `,
-      [(req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null))]
-    );
-    const recentAssessments = recentAssessmentsResult.rows;
-
-    const avgTeamFitness =
-      recentAssessments.length > 0
-        ? Math.round(
-            (recentAssessments.reduce((sum, r) => sum + r.value, 0) /
-              recentAssessments.length) *
-              10
-          )
-        : 0;
+    // Calculate team average physical score from computed normalized SPK data
+    const athletesWithFisik = athletes.filter((a) => (a.fisikScore || 0) > 0);
+    const avgTeamFitness = athletesWithFisik.length > 0
+      ? Math.round(athletesWithFisik.reduce((sum, a) => sum + a.fisikScore, 0) / athletesWithFisik.length)
+      : 0;
 
     res.json({
       totalAthletes: athletes.length,

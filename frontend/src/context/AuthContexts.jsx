@@ -10,53 +10,83 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const queryClient = useQueryClient();
 
-  useEffect(() => {
-    // Check for existing token on mount
-    const token = localStorage.getItem("token");
-    const savedUser = localStorage.getItem("user");
+  const clearSessionState = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    localStorage.removeItem("activeTeamId");
+    setUser(null);
+    setActiveTeamId(null);
+    queryClient.clear();
+  };
 
-    if (token && savedUser) {
+  useEffect(() => {
+    const handleTokenExpired = () => {
+      clearSessionState();
+    };
+    window.addEventListener("tokenExpired", handleTokenExpired);
+
+    const verifySession = async () => {
+      const token = localStorage.getItem("token");
+      const savedUser = localStorage.getItem("user");
+
+      if (!token || !savedUser) {
+        setLoading(false);
+        return;
+      }
+
       try {
         const parsedUser = JSON.parse(savedUser);
-        setUser(parsedUser);
         let savedTeamId = localStorage.getItem("activeTeamId");
         if (savedTeamId === "undefined" || savedTeamId === "null" || !savedTeamId) {
           savedTeamId = null;
         }
 
-        const validTeam = parsedUser.teams?.find(t => String(t.id) === String(savedTeamId));
-        if (validTeam) {
-          setActiveTeamId(validTeam.id);
-        } else if (parsedUser.teams && parsedUser.teams.length > 0) {
-          setActiveTeamId(parsedUser.teams[0].id);
-          localStorage.setItem("activeTeamId", parsedUser.teams[0].id);
-        }
+        // Verify token against the currently running backend boot session
+        const res = await authAPI.getMe();
+        if (res.data?.user) {
+          const freshUser = res.data.user;
+          setUser(freshUser);
+          localStorage.setItem("user", JSON.stringify(freshUser));
 
-        // Fetch fresh user profile & teams in background
-        authAPI.getMe().then(res => {
-          if (res.data?.user) {
-            const freshUser = res.data.user;
-            setUser(freshUser);
-            localStorage.setItem("user", JSON.stringify(freshUser));
-            
-            const currentSavedId = localStorage.getItem("activeTeamId");
-            const hasValidCurrent = freshUser.teams?.some(t => String(t.id) === String(currentSavedId));
-            if (!hasValidCurrent && freshUser.teams && freshUser.teams.length > 0) {
-              setActiveTeamId(freshUser.teams[0].id);
-              localStorage.setItem("activeTeamId", freshUser.teams[0].id);
-            }
+          const validTeam = freshUser.teams?.find(t => String(t.id) === String(savedTeamId));
+          if (validTeam) {
+            setActiveTeamId(validTeam.id);
+          } else if (freshUser.teams && freshUser.teams.length > 0) {
+            setActiveTeamId(freshUser.teams[0].id);
+            localStorage.setItem("activeTeamId", freshUser.teams[0].id);
+          } else {
+            setActiveTeamId(null);
+            localStorage.removeItem("activeTeamId");
           }
-        }).catch(err => {
-          console.warn("Failed to refresh user profile:", err.message);
-        });
+        } else {
+          setUser(parsedUser);
+        }
       } catch (error) {
-        console.error("Failed to parse saved user:", error);
-        localStorage.removeItem("token");
-        localStorage.removeItem("user");
-        localStorage.removeItem("activeTeamId");
+        const status = error?.response?.status;
+        if (status === 401 || status === 403 || error instanceof SyntaxError) {
+          clearSessionState();
+        } else {
+          // Network offline fallback: keep cached user so offline queue remains usable
+          try {
+            const parsedUser = JSON.parse(savedUser);
+            setUser(parsedUser);
+            const validTeam = parsedUser.teams?.find(t => String(t.id) === String(localStorage.getItem("activeTeamId")));
+            if (validTeam) setActiveTeamId(validTeam.id);
+            else if (parsedUser.teams?.length > 0) setActiveTeamId(parsedUser.teams[0].id);
+          } catch {
+            clearSessionState();
+          }
+        }
+      } finally {
+        setLoading(false);
       }
-    }
-    setLoading(false);
+    };
+
+    verifySession();
+
+    return () => {
+      window.removeEventListener("tokenExpired", handleTokenExpired);
+    };
   }, []);
 
   const login = async (email, password) => {
@@ -64,6 +94,7 @@ export function AuthProvider({ children }) {
       const response = await authAPI.login(email, password);
       const { token, user: userData } = response.data;
 
+      queryClient.clear();
       localStorage.setItem("token", token);
       localStorage.setItem("user", JSON.stringify(userData));
       setUser(userData);
@@ -86,6 +117,7 @@ export function AuthProvider({ children }) {
   };
 
   const loginWithSession = (token, userData) => {
+    queryClient.clear();
     localStorage.setItem("token", token);
     localStorage.setItem("user", JSON.stringify(userData));
     setUser(userData);
@@ -99,12 +131,7 @@ export function AuthProvider({ children }) {
   };
 
   const logout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    localStorage.removeItem("activeTeamId");
-    setUser(null);
-    setActiveTeamId(null);
-    queryClient.clear();
+    clearSessionState();
   };
 
   const updateUser = (updates) => {
