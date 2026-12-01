@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { athleteAPI, dashboardAPI, exerciseAPI } from "../../../services/api";
+import { athleteAPI, assessmentAPI, dashboardAPI, exerciseAPI } from "../../../services/api";
 import axios from "axios";
 import RTPTrackerModal from "../../injuries/components/RTPTrackerModal";
+import AssessmentHistoryList from "../../assessments/components/AssessmentHistoryList";
 import { useAuth } from "../../../context/AuthContexts";
 import { useToast } from "../../../hooks/useToast";
 import {
@@ -21,7 +22,8 @@ import {
   Flame,
   Plus,
   Trash2,
-  X
+  X,
+  FileText
 } from "lucide-react";
 import {
   LineChart,
@@ -71,6 +73,7 @@ export default function AthleteProfile() {
   });
   const [assignedPrograms, setAssignedPrograms] = useState([]);
   const [rtpProtocols, setRtpProtocols] = useState([]);
+  const [assessments, setAssessments] = useState([]);
   const [selectedRTP, setSelectedRTP] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -148,7 +151,7 @@ export default function AthleteProfile() {
   const fetchAthleteData = async () => {
     try {
       const token = localStorage.getItem("token");
-      const [athleteRes, physicalRes, mentalRes, sleepRes, erpRes, recommendationRes, programsRes, rtpRes] =
+      const [athleteRes, physicalRes, mentalRes, sleepRes, erpRes, recommendationRes, programsRes, rtpRes, assessmentsRes] =
         await Promise.all([
           athleteAPI.getById(athleteId),
           dashboardAPI.getPhysical(athleteId),
@@ -157,7 +160,8 @@ export default function AthleteProfile() {
           dashboardAPI.getERP(athleteId),
           dashboardAPI.getRecommendations(athleteId),
           exerciseAPI.getTrainingPrograms(),
-          axios.get(`/api/rtp/athlete/${athleteId}`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => ({ data: [] }))
+          axios.get(`/api/rtp/athlete/${athleteId}`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => ({ data: [] })),
+          assessmentAPI.getByAthlete(athleteId).catch(() => ({ data: [] }))
         ]);
 
       setAthlete(athleteRes.data);
@@ -169,6 +173,7 @@ export default function AthleteProfile() {
       const athletePrograms = programsRes.data.filter(p => p.athlete_id === parseInt(athleteId));
       setAssignedPrograms(athletePrograms);
       setRtpProtocols(rtpRes.data || []);
+      setAssessments(Array.isArray(assessmentsRes.data) ? assessmentsRes.data : []);
     } catch (err) {
       console.error("Failed to fetch athlete data:", err);
     } finally {
@@ -776,6 +781,29 @@ export default function AthleteProfile() {
             </div>
           </div>
         )}
+
+      {/* Riwayat Asesmen */}
+      <div className="p-6 sm:p-8 mt-6 bg-white dark:bg-slate-800 border border-gray-100 dark:border-slate-700 rounded-3xl shadow-sm hover:shadow-md transition-shadow">
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center space-x-3">
+            <div className="p-2.5 bg-blue-50 dark:bg-blue-900/30 rounded-2xl text-blue-600 dark:text-blue-400">
+              <FileText className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="text-lg font-bold text-gray-900 dark:text-white">Riwayat Asesmen</h3>
+              <p className="text-xs text-gray-500 dark:text-gray-400">Daftar seluruh sesi pemeriksaan fisik, mental, tidur, dan ERP atlet</p>
+            </div>
+          </div>
+          <span className="px-3 py-1 text-xs font-bold bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-full">
+            {assessments.length} sesi
+          </span>
+        </div>
+
+        <AssessmentHistoryList
+          assessments={assessments}
+          emptyMessage="Belum ada riwayat asesmen untuk atlet ini."
+        />
+      </div>
       </div>
 
       {/* RTP Tracker Modal */}

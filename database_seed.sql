@@ -20,29 +20,24 @@ ALTER TABLE IF EXISTS workload_records ADD COLUMN IF NOT EXISTS created_at TIMES
 ALTER TABLE IF EXISTS workload_records ADD COLUMN IF NOT EXISTS completed BOOLEAN DEFAULT FALSE;
 ALTER TABLE IF EXISTS assessment_metrics ALTER COLUMN value TYPE REAL;
 
--- 2. Clean existing sample data
-TRUNCATE TABLE IF EXISTS "activity_logs" RESTART IDENTITY CASCADE;
-TRUNCATE TABLE IF EXISTS "notifications" RESTART IDENTITY CASCADE;
-TRUNCATE TABLE IF EXISTS "recommendation_rules" RESTART IDENTITY CASCADE;
-TRUNCATE TABLE IF EXISTS "support_tickets" RESTART IDENTITY CASCADE;
-TRUNCATE TABLE IF EXISTS "workload_records" RESTART IDENTITY CASCADE;
-TRUNCATE TABLE IF EXISTS "team_schedules" RESTART IDENTITY CASCADE;
-TRUNCATE TABLE IF EXISTS "match_statistics" RESTART IDENTITY CASCADE;
-TRUNCATE TABLE IF EXISTS "matches" RESTART IDENTITY CASCADE;
-TRUNCATE TABLE IF EXISTS "rtp_milestones" RESTART IDENTITY CASCADE;
-TRUNCATE TABLE IF EXISTS "rtp_protocols" RESTART IDENTITY CASCADE;
-TRUNCATE TABLE IF EXISTS "injury_records" RESTART IDENTITY CASCADE;
-TRUNCATE TABLE IF EXISTS "assessment_metrics" RESTART IDENTITY CASCADE;
-TRUNCATE TABLE IF EXISTS "assessments" RESTART IDENTITY CASCADE;
-TRUNCATE TABLE IF EXISTS "training_programs" RESTART IDENTITY CASCADE;
-TRUNCATE TABLE IF EXISTS "exercise_library" RESTART IDENTITY CASCADE;
-TRUNCATE TABLE IF EXISTS "criteria_weights" RESTART IDENTITY CASCADE;
-TRUNCATE TABLE IF EXISTS "team_standards" RESTART IDENTITY CASCADE;
-TRUNCATE TABLE IF EXISTS "team_settings" RESTART IDENTITY CASCADE;
-TRUNCATE TABLE IF EXISTS "athletes" RESTART IDENTITY CASCADE;
-TRUNCATE TABLE IF EXISTS "user_teams" RESTART IDENTITY CASCADE;
-TRUNCATE TABLE IF EXISTS "users" RESTART IDENTITY CASCADE;
-TRUNCATE TABLE IF EXISTS "teams" RESTART IDENTITY CASCADE;
+-- 2. Clean existing sample data (safe across any PostgreSQL version)
+DO $$
+DECLARE
+  tbl TEXT;
+BEGIN
+  FOREACH tbl IN ARRAY ARRAY[
+    'activity_logs', 'notifications', 'recommendation_rules', 'support_tickets',
+    'workload_records', 'team_schedules', 'match_statistics', 'matches',
+    'rtp_milestones', 'rtp_protocols', 'injury_records', 'assessment_metrics',
+    'assessments', 'training_programs', 'exercise_library', 'criteria_weights',
+    'team_standards', 'team_settings', 'athletes', 'user_teams', 'users', 'teams'
+  ]
+  LOOP
+    IF to_regclass(format('public.%I', tbl)) IS NOT NULL THEN
+      EXECUTE format('TRUNCATE TABLE %I RESTART IDENTITY CASCADE', tbl);
+    END IF;
+  END LOOP;
+END $$;
 
 -- 3. Insert real production/development dataset
 -- Table: teams (3 rows)

@@ -67,14 +67,16 @@ async function exportDatabase() {
   sql += `ALTER TABLE IF EXISTS team_schedules ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP;\n`;
   sql += `ALTER TABLE IF EXISTS team_schedules ADD COLUMN IF NOT EXISTS deleted_by INTEGER;\n`;
   sql += `ALTER TABLE IF EXISTS workload_records ADD COLUMN IF NOT EXISTS created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;\n`;
-  sql += `ALTER TABLE IF EXISTS workload_records ADD COLUMN IF NOT EXISTS completed BOOLEAN DEFAULT FALSE;\n\n`;
+  sql += `ALTER TABLE IF EXISTS workload_records ADD COLUMN IF NOT EXISTS completed BOOLEAN DEFAULT FALSE;\n`;
+  sql += `ALTER TABLE IF EXISTS assessment_metrics ALTER COLUMN value TYPE REAL;\n\n`;
 
   // 2. Clean existing sample data
-  sql += `-- 2. Clean existing sample data\n`;
-  for (const t of TABLES_IN_ORDER.slice().reverse()) {
-    sql += `TRUNCATE TABLE IF EXISTS "${t}" RESTART IDENTITY CASCADE;\n`;
-  }
-  sql += `\n`;
+  sql += `-- 2. Clean existing sample data (safe across any PostgreSQL version)\n`;
+  sql += `DO $$\nDECLARE\n  tbl TEXT;\nBEGIN\n  FOREACH tbl IN ARRAY ARRAY[\n`;
+  sql += TABLES_IN_ORDER.slice().reverse().map(t => `    '${t}'`).join(',\n');
+  sql += `\n  ]\n  LOOP\n    IF to_regclass(format('public.%I', tbl)) IS NOT NULL THEN\n`;
+  sql += `      EXECUTE format('TRUNCATE TABLE %I RESTART IDENTITY CASCADE', tbl);\n`;
+  sql += `    END IF;\n  END LOOP;\nEND $$;\n\n`;
 
   // 3. Insert data table by table
   sql += `-- 3. Insert real production/development dataset\n`;

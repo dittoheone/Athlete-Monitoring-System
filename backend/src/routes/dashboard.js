@@ -6,6 +6,7 @@ const router = express.Router();
 router.use(authenticateToken);
 
 const getTeamId = (req) => req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null);
+const normalizeMetricName = (str) => (str || '').replace(/₂/g, '2').toLowerCase().replace(/\s+/g, ' ').trim();
 
 
 // Get athlete performance tracking data
@@ -14,15 +15,22 @@ router.get("/athlete/:athleteId/performance", async (req, res) => {
     const { athleteId } = req.params;
     const { category, metric } = req.query;
 
-    // Verify athlete belongs to user's team and fetch position
+    // Fetch athlete and check authorization dynamically
     const athleteResult = await pool.query(
-      "SELECT id, position FROM athletes WHERE id = $1 AND team_id = $2",
-      [athleteId, (req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null))]
+      "SELECT id, position, team_id FROM athletes WHERE id = $1 AND deleted_at IS NULL",
+      [athleteId]
     );
     const athlete = athleteResult.rows[0];
 
     if (!athlete) {
       return res.status(404).json({ error: "Athlete not found" });
+    }
+
+    if (req.user.role !== 'admin' && req.user.role !== 'superadmin') {
+      const isAuthorized = req.user.teams && req.user.teams.some(t => t.id === athlete.team_id);
+      if (!isAuthorized) {
+        return res.status(403).json({ error: "Access denied to this athlete" });
+      }
     }
 
     let query = `
@@ -53,13 +61,18 @@ router.get("/athlete/:athleteId/performance", async (req, res) => {
     const dataResult = await pool.query(query, params);
     const data = dataResult.rows;
 
-    // Fetch standard benchmarks for normalizations
+    // Fetch standard benchmarks for normalizations (fallback to default team if needed)
     const stdRes = await pool.query(
-      "SELECT metric_name, standard_value FROM team_standards WHERE team_id = $1 AND position = $2", 
-      [(req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null)), athlete.position]
+      `SELECT metric_name, standard_value 
+       FROM team_standards 
+       WHERE (team_id = $1 OR team_id = 1 OR team_id IS NULL) AND position = $2`,
+      [athlete.team_id || 1, athlete.position]
     );
     const standards = {};
-    stdRes.rows.forEach(r => standards[r.metric_name] = r.standard_value);
+    stdRes.rows.forEach(r => {
+      standards[r.metric_name] = r.standard_value;
+      standards[normalizeMetricName(r.metric_name)] = r.standard_value;
+    });
 
     // Calculate percentage changes
     const processedData = [];
@@ -86,9 +99,10 @@ router.get("/athlete/:athleteId/performance", async (req, res) => {
           const val = parseFloat(v.value) || 0;
           const cat = v.metric_category.toLowerCase();
           const name = v.metric_name.toLowerCase();
+          const mNorm = normalizeMetricName(v.metric_name);
 
           if (cat.includes('fisik') || cat.includes('physical')) {
-            const ideal = parseFloat(standards[v.metric_name]) || val || 1;
+            const ideal = parseFloat(standards[v.metric_name] !== undefined ? standards[v.metric_name] : standards[mNorm]) || val || 1;
             if (name.includes('sprint') || name.includes('illinois')) {
               score = Math.min(100, (ideal / (val || 1)) * 100);
             } else {
@@ -164,10 +178,9 @@ router.get("/athlete/:athleteId/physical", async (req, res) => {
       [latestAssessment.team_id || 1, latestAssessment.position]
     );
     const standards = {};
-    const norm = (str) => (str || '').replace(/₂/g, '2').toLowerCase().replace(/\s+/g, ' ').trim();
     stdRes.rows.forEach(r => {
       standards[r.metric_name] = r.standard_value;
-      standards[norm(r.metric_name)] = r.standard_value;
+      standards[normalizeMetricName(r.metric_name)] = r.standard_value;
     });
 
     // Calculate overall fitness score (normalized 0-100 based on standard values)
@@ -177,7 +190,7 @@ router.get("/athlete/:athleteId/physical", async (req, res) => {
     const processedMetrics = metrics.map(m => {
       let score = 0;
       const val = parseFloat(m.value) || 0;
-      const mNorm = norm(m.metric_name);
+      const mNorm = normalizeMetricName(m.metric_name);
       const ideal = parseFloat(standards[m.metric_name] !== undefined ? standards[m.metric_name] : standards[mNorm]) || val || 1;
       const name = m.metric_name.toLowerCase();
 

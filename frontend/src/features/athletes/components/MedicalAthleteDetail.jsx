@@ -8,8 +8,6 @@ import {
   User,
   ShieldAlert,
   Download,
-  ChevronDown,
-  ChevronUp,
   Target,
   Zap,
   Flame,
@@ -32,6 +30,7 @@ import {
 import { useNavigate, useParams } from "react-router-dom";
 import { generatePDFReport } from "../../../utils/pdfGenerator";
 import AssessmentForm from "../../assessments/components/AssessmentForm";
+import AssessmentHistoryList from "../../assessments/components/AssessmentHistoryList";
 import { recommendationAPI } from "../../../services/api";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -51,12 +50,7 @@ export default function AthleteDetail({ athleteId: propAthleteId, onBack }) {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("profil");
   const [isAssessmentModalOpen, setIsAssessmentModalOpen] = useState(false);
-  const [expandedAssessments, setExpandedAssessments] = useState({});
   const [selectedCategory, setSelectedCategory] = useState("Fisik & BIA");
-
-  const toggleAssessment = (id) => {
-    setExpandedAssessments(prev => ({ ...prev, [id]: !prev[id] }));
-  };
 
   const { data: athleteRes, isLoading: loadingAthlete } = useQuery({
     queryKey: ['athlete', athleteId],
@@ -330,7 +324,7 @@ export default function AthleteDetail({ athleteId: propAthleteId, onBack }) {
           <div className="bg-purple-50/50 dark:bg-purple-900/30 p-3 rounded-xl flex flex-col items-center justify-center text-center">
             <span className="text-xs text-purple-600 dark:text-purple-400 font-semibold uppercase tracking-wider mb-1">Data Mental Terakhir</span>
             <span className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white">
-              {getLatestDate('ERP') ? new Date(getLatestDate('ERP')).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : "-"}
+              {getLatestDate('Mental & Tidur') ? new Date(getLatestDate('Mental & Tidur')).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : "-"}
             </span>
           </div>
         </div>
@@ -551,56 +545,7 @@ export default function AthleteDetail({ athleteId: propAthleteId, onBack }) {
         {activeTab === "riwayat" && (
           <div>
             <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-4">Riwayat Assessment</h3>
-            {assessments.length === 0 ? (
-              <p className="text-sm text-gray-500 dark:text-gray-200 text-center py-8">Belum ada riwayat assessment.</p>
-            ) : (
-              <div className="space-y-4">
-                {assessments.map(a => (
-                  <div key={a.id} className="border border-gray-100 dark:border-slate-700 rounded-lg overflow-hidden transition-colors">
-                    <div 
-                      className="p-4 hover:bg-gray-50 dark:bg-slate-900 cursor-pointer flex justify-between items-center bg-white dark:bg-slate-800"
-                      onClick={() => toggleAssessment(a.id)}
-                    >
-                      <div className="flex-1">
-                        <div className="flex justify-between items-center mb-2">
-                          <span className="font-semibold text-gray-900 dark:text-white text-sm">Assessment {new Date(a.date).toLocaleDateString('id-ID')}</span>
-                          <span className="text-xs text-gray-500 dark:text-gray-200">Oleh: {a.assessor_name || "Sistem"}</span>
-                        </div>
-                        <p className="text-sm text-gray-600 dark:text-gray-200 line-clamp-2">
-                          {a.notes || "Tidak ada catatan."}
-                        </p>
-                      </div>
-                      <div className="ml-4 text-gray-400">
-                        {expandedAssessments[a.id] ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
-                      </div>
-                    </div>
-                    
-                    {/* Expanded Detail View */}
-                    {expandedAssessments[a.id] && a.metrics && a.metrics.length > 0 && (
-                      <div className="bg-gray-50 dark:bg-slate-900 p-4 border-t border-gray-100 dark:border-slate-700">
-                        {['Fisik & BIA', 'Mental & Tidur', 'ERP'].map(cat => {
-                          const catMetrics = a.metrics.filter(m => m.metric_category === cat);
-                          if (catMetrics.length === 0) return null;
-                          return (
-                            <div key={cat} className="mb-4 last:mb-0">
-                              <h4 className="text-xs font-bold text-gray-900 dark:text-white mb-2 uppercase tracking-wide border-b border-gray-200 dark:border-slate-600 pb-1">{cat}</h4>
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 mt-2">
-                                {catMetrics.map((m, idx) => (
-                                  <div key={idx} className="flex justify-between pb-1">
-                                    <span className="text-xs text-gray-600 dark:text-gray-200">{m.metric_name}</span>
-                                    <span className="text-xs font-semibold text-gray-900 dark:text-white">{m.value}</span>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
+            <AssessmentHistoryList assessments={assessments} />
           </div>
         )}
 
@@ -725,6 +670,9 @@ export default function AthleteDetail({ athleteId: propAthleteId, onBack }) {
           setIsAssessmentModalOpen(false);
           queryClient.invalidateQueries({ queryKey: ['assessments', athleteId] });
           queryClient.invalidateQueries({ queryKey: ['athlete', athleteId] });
+          queryClient.invalidateQueries({ queryKey: ['physical', athleteId] });
+          queryClient.invalidateQueries({ queryKey: ['performance', athleteId] });
+          queryClient.invalidateQueries({ queryKey: ['recommendations', athleteId, 'v2'] });
         }} 
         athleteId={athleteId} 
         athleteName={athlete.name} 

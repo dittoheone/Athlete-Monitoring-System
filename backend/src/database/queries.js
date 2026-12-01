@@ -1,5 +1,18 @@
 const { pool } = require("./init");
 
+// Normalize metric names so Unicode subscripts like VO₂ match ASCII VO2 standards
+const normalizeMetricName = (str) =>
+  (str || "").replace(/₂/g, "2").toLowerCase().replace(/\s+/g, " ").trim();
+
+const buildStandardsMap = (rows) => {
+  const standards = {};
+  rows.forEach((r) => {
+    standards[r.metric_name] = r.standard_value;
+    standards[normalizeMetricName(r.metric_name)] = r.standard_value;
+  });
+  return standards;
+};
+
 // Athlete queries
 const getAthleteById = async (athleteId, teamId) => {
   let query = `
@@ -59,16 +72,22 @@ const deleteAthlete = async (athleteId, teamId, userId) => {
 
 // Assessment queries
 const getAssessmentsByAthlete = async (athleteId, teamId) => {
+  const params = [athleteId];
+  let whereClause = 'WHERE a.athlete_id = $1';
+  if (teamId) {
+    whereClause += ' AND ath.team_id = $2';
+    params.push(teamId);
+  }
   const assessmentsResult = await pool.query(
     `
       SELECT a.*, u.name as assessor_name
       FROM assessments a
-      JOIN users u ON a.user_id = u.id
+      LEFT JOIN users u ON a.user_id = u.id
       JOIN athletes ath ON a.athlete_id = ath.id
-      WHERE a.athlete_id = $1 AND ath.team_id = $2
+      ${whereClause}
       ORDER BY a.date DESC
     `,
-    [athleteId, teamId]
+    params
   );
 
   const assessments = assessmentsResult.rows;
@@ -89,15 +108,21 @@ const getAssessmentsByAthlete = async (athleteId, teamId) => {
 };
 
 const getAssessmentById = async (assessmentId, teamId) => {
+  const params = [assessmentId];
+  let whereClause = 'WHERE a.id = $1';
+  if (teamId) {
+    whereClause += ' AND ath.team_id = $2';
+    params.push(teamId);
+  }
   const assessmentResult = await pool.query(
     `
       SELECT a.*, u.name as assessor_name, ath.name as athlete_name
       FROM assessments a
-      JOIN users u ON a.user_id = u.id
+      LEFT JOIN users u ON a.user_id = u.id
       JOIN athletes ath ON a.athlete_id = ath.id
-      WHERE a.id = $1 AND ath.team_id = $2
+      ${whereClause}
     `,
-    [assessmentId, teamId]
+    params
   );
 
   const assessment = assessmentResult.rows[0];
@@ -449,9 +474,11 @@ async function calculateAthleteStatus(athleteId, client) {
     // Graceful fallback to team_settings if team_position_weights table does not exist
   }
 
-  const stdRes = await client.query("SELECT metric_name, standard_value FROM team_standards WHERE team_id = $1 AND position = $2", [teamId, position]);
-  const standards = {};
-  stdRes.rows.forEach(r => standards[r.metric_name] = r.standard_value);
+  const stdRes = await client.query(
+    "SELECT metric_name, standard_value FROM team_standards WHERE (team_id = $1 OR team_id = 1 OR team_id IS NULL) AND position = $2",
+    [teamId || 1, position]
+  );
+  const standards = buildStandardsMap(stdRes.rows);
 
   // 3. Fetch latest metrics for this athlete
   const latestAssRes = await client.query(
@@ -495,7 +522,7 @@ async function calculateAthleteStatus(athleteId, client) {
   let s_fisik_total = 0;
   let fisik_count = 0;
   for (const [metric, val] of Object.entries(physical)) {
-    const ideal = parseFloat(standards[metric]) || val || 1; // fallback to 1 to avoid DivisionByZero
+    const ideal = parseFloat(standards[metric] !== undefined ? standards[metric] : standards[normalizeMetricName(metric)]) || val || 1; // fallback to 1 to avoid DivisionByZero
     if (metric.toLowerCase().includes('sprint') || metric.toLowerCase().includes('illinois')) {
       s_fisik_total += Math.min(100, (ideal / (val || 1)) * 100);
     } else {
@@ -747,9 +774,11 @@ async function generateTrainingRecommendations(athleteId, teamId) {
   if (!athlete) return [];
 
   // Fetch Team Standards
-  const stdRes = await pool.query("SELECT metric_name, standard_value FROM team_standards WHERE team_id = $1 AND position = $2", [teamId, athlete.position]);
-  const standards = {};
-  stdRes.rows.forEach(r => standards[r.metric_name.toLowerCase()] = r.standard_value);
+  const stdRes = await pool.query(
+    "SELECT metric_name, standard_value FROM team_standards WHERE (team_id = $1 OR team_id = 1 OR team_id IS NULL) AND position = $2",
+    [teamId || 1, athlete.position]
+  );
+  const standards = buildStandardsMap(stdRes.rows);
 
   // Fetch Latest Metrics
   const latestAssRes = await pool.query(
@@ -773,7 +802,8 @@ async function generateTrainingRecommendations(athleteId, teamId) {
     const name = m.metric_name.toLowerCase();
     
     if ((cat.includes('fisik') || cat.includes('physical')) && !name.includes('opsional') && !name.includes('fat') && !name.includes('berat') && !name.includes('tinggi') && !name.includes('imt') && !name.includes('bmi')) {
-      const ideal = parseFloat(standards[name]) || val || 1; 
+      const mNorm = normalizeMetricName(m.metric_name);
+      const ideal = parseFloat(standards[m.metric_name] !== undefined ? standards[m.metric_name] : standards[mNorm]) || val || 1; 
       let score = 0;
       if (name.includes('sprint') || name.includes('illinois')) {
         score = Math.min(100, (ideal / (val || 1)) * 100);

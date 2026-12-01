@@ -54,7 +54,7 @@ router.get("/athlete/:athleteId", async (req, res) => {
       `
       SELECT a.*, u.name as assessor_name
       FROM assessments a
-      JOIN users u ON a.user_id = u.id
+      LEFT JOIN users u ON a.user_id = u.id
       WHERE a.athlete_id = $1
       ORDER BY a.date DESC
     `,
@@ -91,7 +91,7 @@ router.get("/:id", async (req, res) => {
       `
       SELECT a.*, u.name as assessor_name, ath.name as athlete_name, ath.team_id
       FROM assessments a
-      JOIN users u ON a.user_id = u.id
+      LEFT JOIN users u ON a.user_id = u.id
       JOIN athletes ath ON a.athlete_id = ath.id
       WHERE a.id = $1
     `,
@@ -164,15 +164,22 @@ router.post("/", authorizeRole("medis"), async (req, res) => {
       }
     }
 
-    // Verify athlete belongs to user's team
+    // Verify athlete exists and user has access to athlete's team
     const athleteResult = await pool.query(
-      "SELECT id FROM athletes WHERE id = $1 AND team_id = $2",
-      [athleteId, (req.query.teamId || (req.user.teams && req.user.teams.length > 0 ? req.user.teams[0].id : null))]
+      "SELECT id, team_id FROM athletes WHERE id = $1 AND deleted_at IS NULL",
+      [athleteId]
     );
     const athlete = athleteResult.rows[0];
 
     if (!athlete) {
       return res.status(404).json({ error: "Athlete not found" });
+    }
+
+    if (req.user.role !== 'admin' && req.user.role !== 'superadmin') {
+      const isAuthorized = req.user.teams && req.user.teams.some(t => t.id === athlete.team_id);
+      if (!isAuthorized) {
+        return res.status(403).json({ error: "Access denied to this athlete" });
+      }
     }
 
     // Check if assessment already exists for this athlete on this date
@@ -296,7 +303,7 @@ router.post("/bulk-import", authorizeRole("medis", "coach", "admin", "pelatih"),
       } else {
         // Create new assessment
         const insertAssRes = await client.query(
-          "INSERT INTO assessments (athlete_id, user_id, date, weight, notes) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+          "INSERT INTO assessments (athlete_id, user_id, date, weight_kg, notes) VALUES ($1, $2, $3, $4, $5) RETURNING id",
           [athleteId, req.user.id, date, weight || null, notes]
         );
         const newId = insertAssRes.rows[0].id;

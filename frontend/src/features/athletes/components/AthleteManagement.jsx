@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { athleteAPI } from "../../../services/api";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -13,6 +13,7 @@ import {
   Search,
   Camera,
   FileSpreadsheet,
+  Eye,
 } from "lucide-react";
 import { useToast } from "../../../hooks/useToast";
 import { useAuth } from "../../../context/AuthContexts";
@@ -25,11 +26,13 @@ export default function AthleteManagement() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
   const [isAdding, setIsAdding] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [athleteToDelete, setAthleteToDelete] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState(location.state?.filterStatus || "Semua");
+  const [filterPos, setFilterPos] = useState("Semua");
   const [isBulkImportOpen, setIsBulkImportOpen] = useState(false);
 
   useEffect(() => {
@@ -166,7 +169,8 @@ export default function AthleteManagement() {
     const matchSearch = athlete.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
                         athlete.position.toLowerCase().includes(searchTerm.toLowerCase());
     const matchStatus = filterStatus === "Semua" || athlete.status === filterStatus;
-    return matchSearch && matchStatus;
+    const matchPos = filterPos === "Semua" || athlete.position === filterPos;
+    return matchSearch && matchStatus && matchPos;
   });
 
   return (
@@ -201,7 +205,19 @@ export default function AthleteManagement() {
       </div>
 
       <div className="bg-white dark:bg-slate-800 p-4 border border-gray-200 dark:border-slate-600 rounded-xl shadow-sm mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <select
+            value={filterPos}
+            onChange={(e) => setFilterPos(e.target.value)}
+            className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white dark:bg-slate-900 dark:border-slate-600 dark:text-white focus:outline-none focus:border-blue-500 font-medium"
+          >
+            <option value="Semua">Semua Posisi</option>
+            <option value="Goalkeeper">Penjaga Gawang (Goalkeeper)</option>
+            <option value="Defender">Bek (Defender)</option>
+            <option value="Midfielder">Gelandang (Midfielder)</option>
+            <option value="Striker">Penyerang (Striker)</option>
+          </select>
+
           <select
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
@@ -329,6 +345,13 @@ export default function AthleteManagement() {
           >
             {/* Top right actions */}
             <div className="absolute top-4 right-4 flex space-x-2">
+              <button
+                onClick={() => navigate(`/coach/athletes/${athlete.id}-${athlete.name.toLowerCase().replace(/\s+/g, '-')}`)}
+                className="p-1.5 text-gray-400 hover:text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-lg transition-colors"
+                title="Lihat Profil & Riwayat Asesmen"
+              >
+                <Eye className="w-4 h-4" />
+              </button>
               <button
                 onClick={() => startEdit(athlete)}
                 className="p-1.5 text-gray-400 hover:text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:bg-blue-900/30 rounded-lg transition-colors"
