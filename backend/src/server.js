@@ -32,8 +32,13 @@ const limiter = rateLimit({
   legacyHeaders: false,
 });
 
-// Apply rate limiting to all API routes
-app.use('/api', limiter);
+// Apply rate limiting and strict no-cache headers to all API routes
+app.use('/api', (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  next();
+}, limiter);
 
 // Pembatasan percobaan login untuk keamanan
 const loginLimiter = rateLimit({
@@ -147,7 +152,7 @@ app.get("/api/health", async (req, res) => {
     message: "Server is running", 
     database: dbConnected ? 'connected' : 'disconnected',
     bootId: SERVER_BOOT_ID,
-    buildTag: "2026-12-01-postgres-fix",
+    buildTag: "2026-12-01-session-check",
     timestamp: new Date().toISOString() 
   });
 });

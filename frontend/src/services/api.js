@@ -64,7 +64,7 @@ api.interceptors.response.use(
 
 // Auth APIs
 export const authAPI = {
-  getMe: () => api.get("/auth/me"),
+  getMe: () => api.get("/auth/me", { params: { _t: Date.now() }, headers: { "Cache-Control": "no-cache" } }),
   login: (email, password) => api.post("/auth/login", { email, password }),
   register: (data) => api.post("/auth/register", data),
   changePassword: (newPassword) => api.post("/auth/change-password", { newPassword }),

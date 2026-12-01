@@ -276,11 +276,15 @@ router.post("/emergency-reset", async (req, res) => {
     await logActivity(user.id, `Akun Administrator (${user.email}) berhasil memperbarui kata sandi via Master Recovery Key`, "Keamanan", "Berhasil", req.ip);
     logger.info(`Emergency admin reset successful for: ${user.email}`);
 
-    // Generate immediate login JWT token so admin doesn't need to re-login manually
+    // Generate immediate login JWT token bound to current server boot
     const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role },
+      { id: user.id, email: user.email, role: user.role, bootId: SERVER_BOOT_ID },
       JWT_SECRET,
-      { expiresIn: "24h" }
+      {
+        expiresIn: "24h",
+        issuer: 'athlete-monitoring-system',
+        audience: 'athlete-monitoring-users'
+      }
     );
 
     // Fetch team info
@@ -428,7 +432,7 @@ router.get("/me", authenticateToken, async (req, res) => {
       const allTeamsRes = await pool.query("SELECT id, name FROM teams WHERE deleted_at IS NULL ORDER BY id ASC");
       user.teams = allTeamsRes.rows;
     }
-    res.json({ user });
+    res.json({ user, bootId: SERVER_BOOT_ID });
   } catch (error) {
     logger.error("Get /me error:", error);
     res.status(500).json({ error: "Failed to fetch user" });

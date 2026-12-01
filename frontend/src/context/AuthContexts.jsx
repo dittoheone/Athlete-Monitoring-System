@@ -22,60 +22,79 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const verifySession = async () => {
+    const token = localStorage.getItem("token");
+    const savedUser = localStorage.getItem("user");
+
+    if (!token || !savedUser) {
+      setLoading(false);
+      return;
+    }
+
+    try {
+      JSON.parse(savedUser);
+      let savedTeamId = localStorage.getItem("activeTeamId");
+      if (savedTeamId === "undefined" || savedTeamId === "null" || !savedTeamId) {
+        savedTeamId = null;
+      }
+
+      // Verify token against the currently running backend boot session
+      const res = await authAPI.getMe();
+      if (res.data?.user) {
+        const freshUser = res.data.user;
+        setUser(freshUser);
+        localStorage.setItem("user", JSON.stringify(freshUser));
+
+        const validTeam = freshUser.teams?.find(t => String(t.id) === String(savedTeamId));
+        if (validTeam) {
+          setActiveTeamId(validTeam.id);
+        } else if (freshUser.teams && freshUser.teams.length > 0) {
+          setActiveTeamId(freshUser.teams[0].id);
+          localStorage.setItem("activeTeamId", freshUser.teams[0].id);
+        } else {
+          setActiveTeamId(null);
+          localStorage.removeItem("activeTeamId");
+        }
+      } else {
+        clearSessionState();
+      }
+    } catch (error) {
+      // Always require live online session verification; clear stale session if server is unreachable or restarted
+      clearSessionState();
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
     const handleTokenExpired = () => {
       clearSessionState();
     };
     window.addEventListener("tokenExpired", handleTokenExpired);
 
-    const verifySession = async () => {
-      const token = localStorage.getItem("token");
-      const savedUser = localStorage.getItem("user");
+    verifySession();
 
-      if (!token || !savedUser) {
-        setLoading(false);
-        return;
-      }
-
-      try {
-        const parsedUser = JSON.parse(savedUser);
-        let savedTeamId = localStorage.getItem("activeTeamId");
-        if (savedTeamId === "undefined" || savedTeamId === "null" || !savedTeamId) {
-          savedTeamId = null;
-        }
-
-        // Verify token against the currently running backend boot session
-        const res = await authAPI.getMe();
-        if (res.data?.user) {
-          const freshUser = res.data.user;
-          setUser(freshUser);
-          localStorage.setItem("user", JSON.stringify(freshUser));
-
-          const validTeam = freshUser.teams?.find(t => String(t.id) === String(savedTeamId));
-          if (validTeam) {
-            setActiveTeamId(validTeam.id);
-          } else if (freshUser.teams && freshUser.teams.length > 0) {
-            setActiveTeamId(freshUser.teams[0].id);
-            localStorage.setItem("activeTeamId", freshUser.teams[0].id);
-          } else {
-            setActiveTeamId(null);
-            localStorage.removeItem("activeTeamId");
-          }
-        } else {
-          clearSessionState();
-        }
-      } catch (error) {
-        // Always require live online session verification; clear stale session if server is unreachable or restarted
-        clearSessionState();
-      } finally {
-        setLoading(false);
+    const handleFocusOrVisible = () => {
+      if (document.visibilityState !== "hidden" && localStorage.getItem("token")) {
+        verifySession();
       }
     };
 
-    verifySession();
+    window.addEventListener("focus", handleFocusOrVisible);
+    document.addEventListener("visibilitychange", handleFocusOrVisible);
+
+    // Periodic heartbeat so open tabs auto-logout shortly after a container/server restart
+    const heartbeat = setInterval(() => {
+      if (localStorage.getItem("token")) {
+        verifySession();
+      }
+    }, 15000);
 
     return () => {
       window.removeEventListener("tokenExpired", handleTokenExpired);
+      window.removeEventListener("focus", handleFocusOrVisible);
+      document.removeEventListener("visibilitychange", handleFocusOrVisible);
+      clearInterval(heartbeat);
     };
   }, []);
 
