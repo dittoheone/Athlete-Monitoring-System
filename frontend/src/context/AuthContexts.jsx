@@ -17,6 +17,9 @@ export function AuthProvider({ children }) {
     setUser(null);
     setActiveTeamId(null);
     queryClient.clear();
+    if ("caches" in window) {
+      caches.keys().then((keys) => keys.forEach((k) => caches.delete(k))).catch(() => {});
+    }
   };
 
   useEffect(() => {

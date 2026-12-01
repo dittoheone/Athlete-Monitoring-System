@@ -12,7 +12,16 @@ createRoot(document.getElementById('root')).render(
 // PWA Service Worker Registration for Offline Pitch Readiness
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').then((registration) => {
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!refreshing) {
+        refreshing = true;
+        window.location.reload();
+      }
+    });
+
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((registration) => {
+      registration.update().catch(() => {});
       console.log('[PWA] ServiceWorker registered successfully with scope:', registration.scope);
     }).catch((error) => {
       console.error('[PWA] ServiceWorker registration failed:', error);

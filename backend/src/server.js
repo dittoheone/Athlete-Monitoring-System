@@ -160,7 +160,13 @@ const frontendDistPath = possibleDistPaths.find((p) => fs.existsSync(p));
 
 if (frontendDistPath) {
   logger.info(`✓ Serving static frontend from: ${frontendDistPath}`);
-  app.use(express.static(frontendDistPath));
+  app.use(express.static(frontendDistPath, {
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith('sw.js') || filePath.endsWith('index.html')) {
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+      }
+    }
+  }));
 
   // SPA fallback: any non-API route serves index.html without aggressive caching
   app.get(/^(?!\/api).*/, (req, res) => {
