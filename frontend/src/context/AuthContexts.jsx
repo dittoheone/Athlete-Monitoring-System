@@ -62,24 +62,11 @@ export function AuthProvider({ children }) {
             localStorage.removeItem("activeTeamId");
           }
         } else {
-          setUser(parsedUser);
+          clearSessionState();
         }
       } catch (error) {
-        const status = error?.response?.status;
-        if (status === 401 || status === 403 || error instanceof SyntaxError) {
-          clearSessionState();
-        } else {
-          // Network offline fallback: keep cached user so offline queue remains usable
-          try {
-            const parsedUser = JSON.parse(savedUser);
-            setUser(parsedUser);
-            const validTeam = parsedUser.teams?.find(t => String(t.id) === String(localStorage.getItem("activeTeamId")));
-            if (validTeam) setActiveTeamId(validTeam.id);
-            else if (parsedUser.teams?.length > 0) setActiveTeamId(parsedUser.teams[0].id);
-          } catch {
-            clearSessionState();
-          }
-        }
+        // Always require live online session verification; clear stale session if server is unreachable or restarted
+        clearSessionState();
       } finally {
         setLoading(false);
       }
