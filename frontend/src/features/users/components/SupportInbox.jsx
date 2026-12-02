@@ -138,7 +138,7 @@ export default function SupportInbox({ onProcessAccountRequest }) {
                   ) : ticket.ticket_type === 'password_reset' ? (
                     <div className="flex items-center gap-2">
                       <button 
-                        onClick={() => navigate('/admin/users', { 
+                        onClick={() => navigate('/dashboard/users', { 
                           state: { 
                             action: 'edit_user', 
                             email: ticket.email, 
@@ -163,7 +163,7 @@ export default function SupportInbox({ onProcessAccountRequest }) {
                   ) : ticket.ticket_type === 'account_creation' ? (
                     <div className="flex items-center gap-2">
                       <button 
-                        onClick={() => navigate('/admin/users', { 
+                        onClick={() => navigate('/dashboard/users', { 
                           state: { 
                             action: 'create_account', 
                             prefillData: { 

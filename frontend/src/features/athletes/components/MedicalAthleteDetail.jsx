@@ -258,7 +258,7 @@ export default function AthleteDetail({ athleteId: propAthleteId, onBack }) {
       <button
         onClick={() => {
           if (onBack) onBack();
-          else navigate("/medis/athletes");
+          else navigate("/dashboard/athletes");
         }}
         className="flex items-center text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:text-blue-300 transition-colors bg-blue-50 dark:bg-blue-900/30 px-3 py-1.5 rounded-lg text-sm font-medium mb-6"
       >
@@ -315,7 +315,7 @@ export default function AthleteDetail({ athleteId: propAthleteId, onBack }) {
               <span className="whitespace-nowrap">Input Assessment</span>
             </button>
             <button 
-              onClick={() => navigate("/medis/injuries")}
+              onClick={() => navigate("/dashboard/injuries")}
               className="w-full sm:w-auto px-3.5 sm:px-4 py-2.5 sm:py-2 bg-red-500 hover:bg-red-600 text-white text-xs sm:text-sm font-medium rounded-lg transition-colors flex items-center justify-center shadow-sm active:scale-95"
             >
               <ShieldAlert className="w-4 h-4 mr-2 shrink-0" />

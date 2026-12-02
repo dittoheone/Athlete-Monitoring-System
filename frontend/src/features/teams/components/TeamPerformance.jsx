@@ -310,7 +310,7 @@ export default function TeamPerformance() {
                       </td>
                       <td className="px-6 py-4 text-center">
                         <button 
-                          onClick={() => navigate(`/coach/athletes/${athlete.id}-${athlete.name.toLowerCase().replace(/\s+/g, '-')}`)}
+                          onClick={() => navigate(`/dashboard/athletes/${athlete.id}-${athlete.name.toLowerCase().replace(/\s+/g, '-')}`)}
                           className="text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:bg-blue-900/30 p-1.5 rounded transition-colors inline-flex items-center" 
                           title="Lihat Detail"
                         >

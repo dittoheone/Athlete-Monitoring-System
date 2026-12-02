@@ -71,7 +71,7 @@ export default function AdminDashboard() {
             </div>
           </div>
           <Link
-            to="/admin/support"
+            to="/dashboard/support"
             className="shrink-0 w-full sm:w-auto px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 active:scale-95"
           >
             <span>Buka Inbox Tiket</span>
@@ -132,7 +132,7 @@ export default function AdminDashboard() {
               <Activity className="w-4 h-4 mr-2 text-indigo-600 dark:text-indigo-400" />
               Aktivitas Sistem Terkini
             </h3>
-            <Link to="/admin/logs" className="text-indigo-600 dark:text-indigo-400 text-xs font-bold hover:text-indigo-700 dark:text-indigo-400">Lihat Semua Log</Link>
+            <Link to="/dashboard/logs" className="text-indigo-600 dark:text-indigo-400 text-xs font-bold hover:text-indigo-700 dark:text-indigo-400">Lihat Semua Log</Link>
           </div>
           <div className="flex-1 overflow-y-auto p-6 space-y-4">
             {activityLogs.map((log) => {
@@ -163,7 +163,7 @@ export default function AdminDashboard() {
           </div>
           <div className="p-6 space-y-4">
             <Link 
-              to="/admin/support" 
+              to="/dashboard/support" 
               className="flex items-center justify-between p-4 bg-gray-50 dark:bg-slate-900 rounded-xl hover:bg-gray-100 dark:bg-slate-700 transition-colors border border-gray-100 dark:border-slate-700"
             >
               <div className="flex items-center">
@@ -190,7 +190,7 @@ export default function AdminDashboard() {
             </Link>
 
             <Link 
-              to="/admin/users" 
+              to="/dashboard/users" 
               className="flex items-center justify-between p-4 bg-gray-50 dark:bg-slate-900 rounded-xl hover:bg-gray-100 dark:bg-slate-700 transition-colors border border-gray-100 dark:border-slate-700"
             >
               <div className="flex items-center">
@@ -205,7 +205,7 @@ export default function AdminDashboard() {
             </Link>
 
             <Link 
-              to="/admin/teams" 
+              to="/dashboard/teams" 
               className="flex items-center justify-between p-4 bg-gray-50 dark:bg-slate-900 rounded-xl hover:bg-gray-100 dark:bg-slate-700 transition-colors border border-gray-100 dark:border-slate-700"
             >
               <div className="flex items-center">

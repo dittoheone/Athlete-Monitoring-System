@@ -276,7 +276,7 @@ export default function TrainingProgram() {
                     <div className="flex justify-between items-center mb-3">
                       <div>
                         <h4 
-                          onClick={() => navigate(`/${user?.role === 'medis' ? 'medis' : 'coach'}/athletes/${athlete.athleteId}-${athlete.athleteName.toLowerCase().replace(/\s+/g, '-')}`)}
+                          onClick={() => navigate(`/dashboard/athletes/${athlete.athleteId}-${athlete.athleteName.toLowerCase().replace(/\s+/g, '-')}`)}
                           className="font-bold text-gray-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer transition-colors"
                           title="Lihat detail profil atlet"
                         >

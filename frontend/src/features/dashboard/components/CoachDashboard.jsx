@@ -27,8 +27,8 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
-  const isMedis = location.pathname.startsWith('/medis') || user?.role === 'medis';
-  const rolePrefix = isMedis ? '/medis' : '/coach';
+  const isMedis = user?.role === 'medis';
+  const rolePrefix = '/dashboard';
   const [isWorkloadModalOpen, setIsWorkloadModalOpen] = useState(false);
   const [isExecutiveReportOpen, setIsExecutiveReportOpen] = useState(false);
 
@@ -240,7 +240,7 @@ export default function Dashboard() {
       {/* Stats Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div 
-          onClick={() => navigate(isMedis ? "/medis/athletes" : "/coach/athletes", { state: { filterStatus: "Prima" } })}
+          onClick={() => navigate("/dashboard/athletes", { state: { filterStatus: "Prima" } })}
           className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 p-4 sm:p-5 flex items-center justify-between hover:-translate-y-1 hover:shadow-xl transition-all duration-300 cursor-pointer"
         >
           <div>
@@ -253,7 +253,7 @@ export default function Dashboard() {
         </div>
 
         <div 
-          onClick={() => navigate(isMedis ? "/medis/athletes" : "/coach/athletes", { state: { filterStatus: "Fit" } })}
+          onClick={() => navigate("/dashboard/athletes", { state: { filterStatus: "Fit" } })}
           className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 p-4 sm:p-5 flex items-center justify-between hover:-translate-y-1 hover:shadow-xl transition-all duration-300 cursor-pointer"
         >
           <div>
@@ -266,7 +266,7 @@ export default function Dashboard() {
         </div>
 
         <div 
-          onClick={() => navigate(isMedis ? "/medis/athletes" : "/coach/athletes", { state: { filterStatus: "Underperform" } })}
+          onClick={() => navigate("/dashboard/athletes", { state: { filterStatus: "Underperform" } })}
           className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 p-4 sm:p-5 flex items-center justify-between hover:-translate-y-1 hover:shadow-xl transition-all duration-300 cursor-pointer"
         >
           <div>
@@ -279,7 +279,7 @@ export default function Dashboard() {
         </div>
 
         <div 
-          onClick={() => navigate(isMedis ? "/medis/injuries" : "/coach/athletes", isMedis ? undefined : { state: { filterStatus: "Cedera" } })}
+          onClick={() => navigate(isMedis ? "/dashboard/injuries" : "/dashboard/athletes", isMedis ? undefined : { state: { filterStatus: "Cedera" } })}
           className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 p-4 sm:p-5 flex items-center justify-between hover:-translate-y-1 hover:shadow-xl transition-all duration-300 cursor-pointer"
         >
           <div>

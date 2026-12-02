@@ -1,13 +1,10 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContexts";
 import { ThemeProvider } from "./context/ThemeContext";
 import { ToastProvider } from "./context/ToastProvider";
 import LoginPage from "./pages/LoginPage";
-import MedisPage from "./pages/MedisPage";
-import CoachPage from "./pages/CoachPage";
+import DashboardLayout from "./pages/DashboardLayout";
 import LoadingSkeleton from "./components/common/LoadingSkeleton";
-
-import AdminPage from "./pages/AdminPage";
 import ChangePasswordPage from "./pages/ChangePasswordPage";
 
 function ProtectedRoute({ children, allowedRoles }) {
@@ -26,10 +23,20 @@ function ProtectedRoute({ children, allowedRoles }) {
   }
 
   if (allowedRoles && !allowedRoles.includes(user.role)) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/dashboard" replace />;
   }
 
   return children;
+}
+
+function LegacyRoleRedirect({ prefix }) {
+  const location = useLocation();
+  const suffix = location.pathname.slice(prefix.length).replace(/^\/+/, "");
+  const target =
+    !suffix || suffix === "dashboard"
+      ? "/dashboard"
+      : `/dashboard/${suffix}`;
+  return <Navigate to={`${target}${location.search}`} state={location.state} replace />;
 }
 
 function AppRoutes() {
@@ -39,7 +46,7 @@ function AppRoutes() {
     <Routes>
       <Route
         path="/login"
-        element={user ? <Navigate to="/" replace /> : <LoginPage />}
+        element={user ? <Navigate to="/dashboard" replace /> : <LoginPage />}
       />
 
       <Route
@@ -48,7 +55,7 @@ function AppRoutes() {
           !user ? (
             <Navigate to="/login" replace />
           ) : !user.requires_password_change ? (
-            <Navigate to="/" replace />
+            <Navigate to="/dashboard" replace />
           ) : (
             <ChangePasswordPage />
           )
@@ -59,45 +66,26 @@ function AppRoutes() {
         path="/"
         element={
           <ProtectedRoute>
-            {user?.role === "admin" ? (
-              <Navigate to="/admin" replace />
-            ) : user?.role === "medis" ? (
-              <Navigate to="/medis" replace />
-            ) : (
-              <Navigate to="/coach" replace />
-            )}
+            <Navigate to="/dashboard" replace />
           </ProtectedRoute>
         }
       />
 
       <Route
-        path="/admin/*"
+        path="/dashboard/*"
         element={
-          <ProtectedRoute allowedRoles={["admin"]}>
-            <AdminPage />
+          <ProtectedRoute allowedRoles={["admin", "medis", "pelatih"]}>
+            <DashboardLayout />
           </ProtectedRoute>
         }
       />
 
-      <Route
-        path="/medis/*"
-        element={
-          <ProtectedRoute allowedRoles={["medis"]}>
-            <MedisPage />
-          </ProtectedRoute>
-        }
-      />
+      {/* Backward-compatible redirects from legacy role-prefixed URLs */}
+      <Route path="/admin/*" element={<LegacyRoleRedirect prefix="/admin" />} />
+      <Route path="/medis/*" element={<LegacyRoleRedirect prefix="/medis" />} />
+      <Route path="/coach/*" element={<LegacyRoleRedirect prefix="/coach" />} />
 
-      <Route
-        path="/coach/*"
-        element={
-          <ProtectedRoute allowedRoles={["pelatih"]}>
-            <CoachPage />
-          </ProtectedRoute>
-        }
-      />
-
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   );
 }

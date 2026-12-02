@@ -346,7 +346,7 @@ export default function AthleteManagement() {
             {/* Top right actions */}
             <div className="absolute top-4 right-4 flex space-x-2">
               <button
-                onClick={() => navigate(`/coach/athletes/${athlete.id}-${athlete.name.toLowerCase().replace(/\s+/g, '-')}`)}
+                onClick={() => navigate(`/dashboard/athletes/${athlete.id}-${athlete.name.toLowerCase().replace(/\s+/g, '-')}`)}
                 className="p-1.5 text-gray-400 hover:text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-lg transition-colors"
                 title="Lihat Profil & Riwayat Asesmen"
               >

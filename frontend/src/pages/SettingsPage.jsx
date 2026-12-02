@@ -324,7 +324,7 @@ export default function SettingsPage() {
               </div>
               <button
                 type="button"
-                onClick={() => navigate("/admin/support")}
+                onClick={() => navigate("/dashboard/support")}
                 className="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-xs shadow-lg hover:shadow-emerald-500/25 transition-all flex items-center justify-center gap-2 shrink-0"
               >
                 <Inbox className="w-4 h-4" />

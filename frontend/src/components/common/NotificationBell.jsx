@@ -70,8 +70,7 @@ export default function NotificationBell() {
 
       if (athleteId) {
         setIsOpen(false);
-        const role = user?.role || "pelatih";
-        navigate(`/${role === "medis" ? "medis" : "coach"}/athletes/${athleteId}`);
+        navigate(`/dashboard/athletes/${athleteId}`);
       }
     } catch (err) {
       console.error("Failed to mark as read:", err);

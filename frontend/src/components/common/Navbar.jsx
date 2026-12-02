@@ -92,7 +92,7 @@ export default function Navbar() {
               <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-slate-800 border border-gray-100 dark:border-slate-700 shadow-lg rounded-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50">
                 <div className="py-2">
                   <button
-                    onClick={() => navigate(`/${user?.role === 'admin' ? 'admin/preferences' : user?.role === 'pelatih' ? 'coach/preferences' : 'medis/preferences'}`)}
+                    onClick={() => navigate("/dashboard/preferences")}
                     className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:bg-slate-900 flex items-center gap-2 font-medium"
                   >
                     <Settings className="w-4 h-4 text-blue-500" />

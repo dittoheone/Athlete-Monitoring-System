@@ -13,7 +13,7 @@ export default function MatchDetail() {
   const { addToast } = useToast();
   const { user } = useAuth();
   
-  const basePath = location.pathname.startsWith('/medis') || user?.role === 'medis' ? '/medis/matches' : '/coach/matches';
+  const basePath = '/dashboard/matches';
   
   const [matchInfo, setMatchInfo] = useState(null);
   const [stats, setStats] = useState([]);

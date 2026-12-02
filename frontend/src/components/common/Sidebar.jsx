@@ -31,6 +31,7 @@ export default function Sidebar({ items }) {
             <NavLink
               key={item.path}
               to={item.path}
+              end={item.path === "/dashboard"}
               onClick={closeMobileSidebar}
               className={({ isActive }) =>
                 `flex items-center space-x-3 px-4 py-3 rounded-xl transition-all text-sm ${

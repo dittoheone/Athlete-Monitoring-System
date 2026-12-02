@@ -16,7 +16,7 @@ export default function MatchStatistics() {
   const location = useLocation();
   const { user } = useAuth();
 
-  const basePath = location.pathname.startsWith('/medis') || user?.role === 'medis' ? '/medis/matches' : '/coach/matches';
+  const basePath = '/dashboard/matches';
 
   const [formData, setFormData] = useState({
     opponentName: "",

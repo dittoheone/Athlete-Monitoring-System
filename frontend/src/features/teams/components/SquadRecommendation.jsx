@@ -145,7 +145,7 @@ export default function SquadRecommendation() {
               {squad[pos].map((athlete, idx) => (
                 <div 
                   key={athlete.id} 
-                  onClick={() => navigate(`/coach/athletes/${athlete.id}-${athlete.name.toLowerCase().replace(/\s+/g, '-')}`)}
+                  onClick={() => navigate(`/dashboard/athletes/${athlete.id}-${athlete.name.toLowerCase().replace(/\s+/g, '-')}`)}
                   className="group flex flex-col items-center cursor-pointer transition-transform hover:scale-105"
                 >
                   <div className={`w-12 h-12 rounded-full border-2 flex items-center justify-center font-bold text-lg shadow-lg mb-2 relative

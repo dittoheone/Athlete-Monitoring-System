@@ -135,7 +135,7 @@ export default function Dashboard() {
       {/* Top Stat Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div 
-          onClick={() => navigate("/medis/athletes", { state: { filterStatus: "Semua" } })}
+          onClick={() => navigate("/dashboard/athletes", { state: { filterStatus: "Semua" } })}
           className="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 flex items-center justify-between hover:-translate-y-1 hover:shadow-xl transition-all duration-300 cursor-pointer"
         >
           <div className="flex items-center space-x-3">
@@ -150,7 +150,7 @@ export default function Dashboard() {
         </div>
 
         <div 
-          onClick={() => navigate("/medis/athletes", { state: { filterStatus: "Cedera" } })}
+          onClick={() => navigate("/dashboard/athletes", { state: { filterStatus: "Cedera" } })}
           className="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 flex items-center justify-between hover:-translate-y-1 hover:shadow-xl transition-all duration-300 cursor-pointer"
         >
           <div className="flex items-center space-x-3">
@@ -165,7 +165,7 @@ export default function Dashboard() {
         </div>
 
         <div 
-          onClick={() => navigate("/medis/athletes", { state: { filterStatus: "Rehabilitasi" } })}
+          onClick={() => navigate("/dashboard/athletes", { state: { filterStatus: "Rehabilitasi" } })}
           className="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 flex items-center justify-between hover:-translate-y-1 hover:shadow-xl transition-all duration-300 cursor-pointer"
         >
           <div className="flex items-center space-x-3">
@@ -180,7 +180,7 @@ export default function Dashboard() {
         </div>
 
         <div 
-          onClick={() => navigate("/medis/athletes", { state: { filterStatus: "Underperform" } })}
+          onClick={() => navigate("/dashboard/athletes", { state: { filterStatus: "Underperform" } })}
           className="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 flex items-center justify-between hover:-translate-y-1 hover:shadow-xl transition-all duration-300 cursor-pointer"
         >
           <div className="flex items-center space-x-3">
@@ -250,7 +250,7 @@ export default function Dashboard() {
                         <div 
                           onClick={(e) => {
                             e.stopPropagation();
-                            navigate(`/medis/athletes/${item.athlete_id}-${item.name.toLowerCase().replace(/\s+/g, '-')}`);
+                            navigate(`/dashboard/athletes/${item.athlete_id}-${item.name.toLowerCase().replace(/\s+/g, '-')}`);
                           }}
                           className="min-w-0 pr-2 cursor-pointer group"
                           title="Buka profil atlet"
@@ -433,7 +433,7 @@ export default function Dashboard() {
                       {alert.athletes.map(ath => (
                         <Link 
                           key={ath.id} 
-                          to="/medis/athletes"
+                          to="/dashboard/athletes"
                           state={{ selectedAthleteId: ath.id }}
                           className="flex items-center justify-between p-2 rounded-lg bg-white dark:bg-slate-800 border border-gray-100 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:shadow-sm transition-all group"
                         >

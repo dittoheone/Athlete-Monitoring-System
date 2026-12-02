@@ -137,7 +137,7 @@ export default function LoginPage() {
 
       setTimeout(() => {
         setShowEmergencyModal(false);
-        navigate("/admin");
+        navigate("/dashboard");
       }, 1200);
     } catch (err) {
       setEmergencyError(err.response?.data?.error || "Gagal memperbarui kata sandi. Periksa data Anda.");
