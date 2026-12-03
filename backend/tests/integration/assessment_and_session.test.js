@@ -29,13 +29,18 @@ const { pool, splitSqlStatements } = require('../../src/database/init');
 const queries = require('../../src/database/queries');
 const { SERVER_BOOT_ID, JWT_SECRET } = require('../../src/utils/config');
 const { authenticateToken } = require('../../src/middleware/auth');
+const { redirectApiBrowserNavigation } = require('../../src/server');
 const assessmentRoutes = require('../../src/routes/assessments');
 const dashboardRoutes = require('../../src/routes/dashboard');
+const authRoutes = require('../../src/routes/auth');
 
 const app = express();
 app.use(express.json());
+app.use('/api', redirectApiBrowserNavigation);
+app.use('/api/auth', authRoutes);
 app.use('/api/assessments', assessmentRoutes);
 app.use('/api/dashboard', dashboardRoutes);
+app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 
 function createToken(bootId = SERVER_BOOT_ID, role = 'medis') {
   return jwt.sign(
@@ -239,5 +244,55 @@ describe('Assessment System & Boot Session Verification', () => {
     expect(doBlock).toContain('END $$');
     expect(seedSql).not.toContain('VO₂');
     expect(seedSql).not.toContain('Skor Stres (1-10)');
+  });
+
+  test('Direct browser navigation to /api and /api/dashboard redirects cleanly to /dashboard', async () => {
+    const resApi = await request(app)
+      .get('/api')
+      .set('Accept', 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8')
+      .set('Sec-Fetch-Dest', 'document')
+      .set('Sec-Fetch-Mode', 'navigate');
+
+    expect(resApi.status).toBe(302);
+    expect(resApi.headers.location).toBe('/dashboard');
+
+    const resDashboard = await request(app)
+      .get('/api/dashboard')
+      .set('Accept', 'text/html,application/xhtml+xml');
+
+    expect(resDashboard.status).toBe(302);
+    expect(resDashboard.headers.location).toBe('/dashboard');
+  });
+
+  test('Programmatic API requests (JSON / healthcheck / authenticated) are not redirected', async () => {
+    const resHealth = await request(app)
+      .get('/api/health')
+      .set('Accept', '*/*');
+    expect(resHealth.status).toBe(200);
+    expect(resHealth.body.status).toBe('ok');
+
+    const resJsonBypass = await request(app)
+      .get('/api/health?json=1')
+      .set('Accept', 'text/html');
+    expect(resJsonBypass.status).toBe(200);
+
+    const resUnauthorizedJson = await request(app)
+      .get('/api/dashboard/team/overview')
+      .set('Accept', 'application/json, text/plain, */*');
+    expect(resUnauthorizedJson.status).toBe(401);
+  });
+
+  test('POST /api/auth/register requires admin authentication', async () => {
+    const resUnauth = await request(app)
+      .post('/api/auth/register')
+      .send({ name: 'Test', email: 'test@example.com', password: 'password123', role: 'admin' });
+    expect(resUnauth.status).toBe(401);
+
+    const medisToken = createToken(SERVER_BOOT_ID, 'medis');
+    const resNonAdmin = await request(app)
+      .post('/api/auth/register')
+      .set('Authorization', `Bearer ${medisToken}`)
+      .send({ name: 'Test', email: 'test@example.com', password: 'password123', role: 'admin' });
+    expect(resNonAdmin.status).toBe(403);
   });
 });

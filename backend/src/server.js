@@ -32,13 +32,31 @@ const limiter = rateLimit({
   legacyHeaders: false,
 });
 
-// Apply rate limiting and strict no-cache headers to all API routes
-app.use('/api', (req, res, next) => {
+function redirectApiBrowserNavigation(req, res, next) {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.setHeader('Pragma', 'no-cache');
   res.setHeader('Expires', '0');
-  next();
-}, limiter);
+
+  // Redirect casual browser address-bar navigations to /api/* back to /dashboard (which handles login if unauthenticated)
+  if (req.method === 'GET' && !req.headers.authorization) {
+    const secFetchDest = (req.headers['sec-fetch-dest'] || '').toLowerCase();
+    const secFetchMode = (req.headers['sec-fetch-mode'] || '').toLowerCase();
+    const accept = (req.headers.accept || '').toLowerCase();
+    const isBrowserNavigation =
+      secFetchDest === 'document' ||
+      secFetchMode === 'navigate' ||
+      (accept.includes('text/html') && !accept.includes('application/json'));
+
+    if (isBrowserNavigation && !(req.path === '/health' && req.query.json === '1')) {
+      return res.redirect(302, '/dashboard');
+    }
+  }
+
+  return next();
+}
+
+// Apply browser-navigation redirect, strict no-cache headers, and rate limiting to all API routes
+app.use('/api', redirectApiBrowserNavigation, limiter);
 
 // Pembatasan percobaan login untuk keamanan
 const loginLimiter = rateLimit({
@@ -121,11 +139,12 @@ const workloadRoutes = require("./routes/workloads");
 const notificationRoutes = require("./routes/notifications");
 const rtpRoutes = require("./routes/rtp");
 
-// Rate limit untuk endpoint login & reset
+// Rate limit untuk endpoint login, reset & support submission publik
 app.use("/api/auth/login", loginLimiter);
 app.use("/api/auth/register", loginLimiter);
 app.use("/api/auth/verify-recovery-key", loginLimiter);
 app.use("/api/auth/emergency-reset", loginLimiter);
+app.post("/api/support", loginLimiter);
 app.use("/api/auth", authRoutes);
 app.use("/api/athletes", athleteRoutes);
 app.use("/api/assessments", assessmentRoutes);
@@ -235,4 +254,8 @@ async function startServer(maxRetries = 10, delayMs = 3000) {
   });
 }
 
-startServer();
+if (require.main === module) {
+  startServer();
+}
+
+module.exports = { app, redirectApiBrowserNavigation };

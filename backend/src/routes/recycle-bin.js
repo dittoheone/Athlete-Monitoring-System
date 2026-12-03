@@ -55,9 +55,12 @@ async function cleanupExpiredRecycleBin(days = 30) {
 }
 
 // Background auto-cleanup run once every 24 hours
-setInterval(() => {
+const cleanupTimer = setInterval(() => {
   cleanupExpiredRecycleBin(30).catch(err => console.error("Periodic recycle bin cleanup error:", err));
 }, 24 * 60 * 60 * 1000);
+if (typeof cleanupTimer.unref === "function") {
+  cleanupTimer.unref();
+}
 
 // Admin-only: Manual trigger to purge expired items older than `days` days
 router.post("/cleanup", authorizeRole("admin"), async (req, res) => {

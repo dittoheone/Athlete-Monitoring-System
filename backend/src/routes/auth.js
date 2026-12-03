@@ -6,7 +6,7 @@ const { JWT_SECRET, ADMIN_RECOVERY_KEY, BCRYPT_ROUNDS, SERVER_BOOT_ID } = requir
 const { validateLogin, validateRegister } = require("../middleware/validators");
 const logger = require("../utils/logger");
 const { logActivity } = require("../utils/activityLogger");
-const { authenticateToken } = require("../middleware/auth");
+const { authenticateToken, authorizeRole } = require("../middleware/auth");
 
 const router = express.Router();
 
@@ -104,8 +104,8 @@ router.post("/login", validateLogin, async (req, res) => {
   }
 });
 
-// Register (optional - for creating new users)
-router.post("/register", validateRegister, async (req, res) => {
+// Register (Admin only)
+router.post("/register", authenticateToken, authorizeRole("admin"), validateRegister, async (req, res) => {
   try {
     const { name, email, password, role, teamId } = req.body;
 
